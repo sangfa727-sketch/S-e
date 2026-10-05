@@ -188,7 +188,9 @@ export function validateHousingGeometry(housing, source) {
   if (Number(outer.width) < Number(hd.width) + 2 * (wall + clearance)) issues.push('Housing width does not provide wall plus clearance envelope');
   if (Number(outer.depth) < Number(hd.depth) + 2 * (wall + clearance)) issues.push('Housing depth does not provide wall plus clearance envelope');
   if (Number(outer.height) < Number(hd.height) + clearance + 2 * wall) issues.push('Housing height does not provide wall plus clearance envelope');
-  (housing.connectors ?? []).forEach((opening) => {
+  const profileKeepouts = Array.isArray(geometry?.keepouts) ? geometry.keepouts : [];
+  const openings = (housing.connectors?.length ? housing.connectors : profileKeepouts);
+  openings.forEach((opening) => {
     const face = opening.face;
     const span = face === 'left' || face === 'right' ? Number(outer.depth) : Number(outer.width);
     const center = Number(opening.x ?? 0);
