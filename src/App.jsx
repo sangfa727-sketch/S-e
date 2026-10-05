@@ -273,6 +273,26 @@ export default function App() {
                         </label>
                       ))}
                     </div>
+                    <div className="transform-grid">
+                      {[
+                        ['usbCutoutWidthMm', 'USB W'],
+                        ['usbCutoutHeightMm', 'USB H'],
+                        ['usbCutoutDepthMm', 'USB D'],
+                        ['usbOffsetXMm', 'USB X'],
+                        ['gpioCutoutWidthMm', 'GPIO W'],
+                        ['gpioCutoutHeightMm', 'GPIO H'],
+                        ['gpioCutoutDepthMm', 'GPIO D'],
+                        ['gpioOffsetXMm', 'GPIO X']
+                      ].map(([key, label]) => (
+                        <label key={key}>
+                          <span>{label}</span>
+                          <input type="number" step="0.1" value={selected[key] ?? 0} onChange={(e) => {
+                            const value = Number(e.target.value);
+                            setComponents((prev) => prev.map((item) => item.id === selected.id ? { ...item, [key]: value } : item));
+                          }} />
+                        </label>
+                      ))}
+                    </div>
                     <div className="unit">Profile: {selected.profileRevision || 'generic reference'} • Geometry: {selected.mechanicalGeometryStatus || 'reference'} • {selected.mountingHoles?.length || 0} mounting holes • {selected.connectors?.length || 0} connector groups</div>
                   </div>
                 )}
