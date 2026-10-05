@@ -253,7 +253,8 @@ export default function App() {
                   {['width','depth','height'].map((axis) => <label key={axis}><span>{axis === 'width' ? 'W' : axis === 'depth' ? 'D' : 'H'}</span><input type="number" min="0.1" step="0.1" value={selected.dimensions?.[axis] ?? ''} onChange={(e) => updateTransform(axis, e.target.value)} /></label>)}
                 </div>
                 <div className="cad-actions"><button className="cad-secondary" onClick={measureSelected}>Measure</button><button className="cad-secondary" onClick={runClearanceCheck}>Clearance</button><button className="advanced-toggle" onClick={runManufacturingCheck}>Manufacturing Check</button></div>
-                {selected.type !== 'housing' ? <button className="cad-action" onClick={createHousing}>＋ Create Housing Envelope</button> : (
+                {selected.type !== 'housing' && <button className="cad-action" onClick={createHousing}>＋ Create Housing Envelope</button>}
+                {selected.type === 'housing' && (
   <div className="housing-params">
     <div className="transform-heading">Housing <span>mm</span></div>
     <div className="transform-grid">
