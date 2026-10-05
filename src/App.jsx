@@ -75,6 +75,14 @@ export default function App() {
   };
 
   const selected = useMemo(() => components.find((c) => c.id === selectedId), [components, selectedId]);
+  const createHousing = () => {
+    if (!selected || selected.type === 'housing') return;
+    const d = selected.dimensions || hardwareDimensions[selected.type];
+    const housing = { id: 'housing-' + Date.now(), type: 'housing', value: selected.value + ' Housing', pins: [], dimensions: { width: d.width + 7, depth: d.depth + 7, height: d.height + 6 }, x: selected.x, z: selected.z, sourceId: selected.id };
+    setComponents((prev) => [...prev, housing]);
+    setSelectedId(housing.id);
+    setMessage('Housing envelope created from hardware dimensions.');
+  };
 
   return (
     <div className="app-shell">
@@ -129,6 +137,16 @@ export default function App() {
               <label>{t(lang, 'inspectorFields.type')}<input readOnly value={selected.value} /></label>
               <label>{t(lang, 'inspectorFields.pin')}<input readOnly value={selected.pins.join(' • ')} /></label>
               <label>{t(lang, 'inspectorFields.value')}<input readOnly value={selected.value} /></label>
+              <div className="cad-section">
+                <div className="cad-title">Precision CAD</div>
+                <div className="dimension-grid">
+                  <div><span>W</span><strong>{selected.dimensions?.width || hardwareDimensions[selected.type]?.width || '—'}</strong></div>
+                  <div><span>D</span><strong>{selected.dimensions?.depth || hardwareDimensions[selected.type]?.depth || '—'}</strong></div>
+                  <div><span>H</span><strong>{selected.dimensions?.height || hardwareDimensions[selected.type]?.height || '—'}</strong></div>
+                </div>
+                <div className="unit">millimetres (mm) • real-world reference</div>
+                {selected.type !== 'housing' && <button className="cad-action" onClick={createHousing}>＋ Create Housing Envelope</button>}
+              </div>
             </div>
           )}
         </aside>
