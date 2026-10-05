@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { SUBTRACTION, Brush, Evaluator } from 'three-bvh-csg';
-import { hardwareDimensions } from '../cad.js';
+import { hardwareDimensions, getMechanicalGeometry } from '../cad.js';
 
 export default function ThreeWorkspace({ components, onSelect, onPinSelect, onTransformChange, selectedId, selectedPin }) {
   const mountRef = useRef(null);
@@ -203,6 +203,7 @@ export default function ThreeWorkspace({ components, onSelect, onPinSelect, onTr
         const wall = Math.max(1.5, Number(c.wallThicknessMm ?? 2.5));
         const w = d.width / unit, h = d.height / unit, dep = d.depth / unit;
         const source = componentsRef.current.find((item) => item.id === c.sourceId);
+        const geometrySpec = source?.hardwareProfileId ? getMechanicalGeometry(source.hardwareProfileId) : null;
       if (c.type === 'housing' && source) {
         const housingGroup = new THREE.Group();
         housingGroup.name = 'housing-assembly';
@@ -230,10 +231,10 @@ export default function ThreeWorkspace({ components, onSelect, onPinSelect, onTr
         const outer = new Brush(new THREE.BoxGeometry(w, h, dep));
         const cavity = new Brush(new THREE.BoxGeometry(innerW, innerH, innerD));
         cavity.position.y = wall / unit / 2;
-        const profileConnectors = Array.isArray(c.connectors) && c.connectors.length ? c.connectors : [
+        const profileConnectors = Array.isArray(c.connectors) && c.connectors.length ? c.connectors : (geometrySpec?.keepouts?.length ? geometrySpec.keepouts : [
           { id: 'usb', type: 'usb', face: 'front', width: Number(c.usbCutoutWidthMm ?? 12), height: Number(c.usbCutoutHeightMm ?? 6), depth: Number(c.usbCutoutDepthMm ?? 8), x: Number(c.usbOffsetXMm ?? 0), y: Number(c.usbOffsetYMm ?? 0) },
           { id: 'gpio', type: 'gpio', face: 'rear', width: Number(c.gpioCutoutWidthMm ?? 30), height: Number(c.gpioCutoutHeightMm ?? 5), depth: Number(c.gpioCutoutDepthMm ?? 8), x: Number(c.gpioOffsetXMm ?? 0), y: Number(c.gpioOffsetYMm ?? 0) }
-        ];
+        ]);
         const connectorCutters = profileConnectors.map((connector) => {
           const width = Number(connector.width ?? 0), height = Number(connector.height ?? 0), depth = Number(connector.depth ?? 8);
           const cutter = new Brush(new THREE.BoxGeometry(width / unit, height / unit, depth / unit));
@@ -242,7 +243,7 @@ export default function ThreeWorkspace({ components, onSelect, onPinSelect, onTr
           return cutter;
         });
         const holeD = Number(c.mountingHoleDiameterMm ?? 3.2);
-        const profileHoles = Array.isArray(c.mountingHoles) && c.mountingHoles.length ? c.mountingHoles : null;
+        const profileHoles = Array.isArray(c.mountingHoles) && c.mountingHoles.length ? c.mountingHoles : (geometrySpec?.mountingHoles?.length ? geometrySpec.mountingHoles : null);
         const inset = Number(c.mountingHoleInsetMm ?? 4);
         const hx = w / 2 - inset / unit, hz = dep / 2 - inset / unit;
         const holePositions = profileHoles ?? [[-hx,-hz],[hx,-hz],[-hx,hz],[hx,hz]].map(([x,z]) => ({ x: x * unit, z: z * unit }));
