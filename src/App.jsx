@@ -104,6 +104,45 @@ export default function App() {
       return next;
     }));
   }, [selectedId]);
+  const runManufacturingCheck = useCallback(() => {
+    if (!selected) return;
+    const d = selected.dimensions || {};
+    const issues = [];
+    if ([d.width, d.depth, d.height].some((v) => !Number.isFinite(Number(v)) || Number(v) <= 0)) issues.push('Invalid dimensions');
+    if (selected.type === 'housing') {
+      const wall = Number(selected.wallThicknessMm ?? 2.5);
+      const clearance = Number(selected.clearanceMm ?? 1.5);
+      const hole = Number(selected.mountingHoleDiameterMm ?? 3.2);
+      if (wall < 1.5) issues.push('Wall thickness below 1.5 mm');
+      if (clearance < 0.5) issues.push('Clearance below 0.5 mm');
+      if (hole < 2) issues.push('Mounting hole diameter below 2 mm');
+      if (d.width <= 2 * wall || d.depth <= 2 * wall || d.height <= 2 * wall) issues.push('Housing envelope is too small for its wall thickness');
+      const inset = Number(selected.mountingHoleInsetMm ?? 4);
+      if (inset <= hole / 2) issues.push('Mounting hole inset is too small');
+    }
+    setMessage(issues.length ? `Manufacturing check: ${issues.join(' • ')}` : 'Manufacturing check: PASS — dimensions and enclosure parameters are within the current baseline rules.');
+  }, [selected]);
+
+  const runClearanceCheck = useCallback(() => {
+    if (!selected) return;
+    if (selected.type !== 'housing' || !selected.sourceId) {
+      setMessage('Clearance check: select a generated housing to check its source hardware.');
+      return;
+    }
+    const source = components.find((c) => c.id === selected.sourceId);
+    if (!source) {
+      setMessage('Clearance check: source hardware is missing.');
+      return;
+    }
+    const hd = source.dimensions || {};
+    const clearance = Number(selected.clearanceMm ?? 1.5);
+    const requiredW = Number(hd.width) + clearance * 2;
+    const requiredD = Number(hd.depth) + clearance * 2;
+    const requiredH = Number(hd.height) + clearance;
+    const fit = selected.dimensions.width >= requiredW && selected.dimensions.depth >= requiredD && selected.dimensions.height >= requiredH;
+    setMessage(fit ? `Clearance check: PASS — ${clearance} mm nominal clearance envelope fits the source hardware.` : `Clearance check: FAIL — housing is smaller than the required clearance envelope (${requiredW.toFixed(1)} × ${requiredD.toFixed(1)} × ${requiredH.toFixed(1)} mm).`);
+  }, [components, selected]);
+
   const createHousing = () => {
     if (!selected || selected.type === 'housing') return;
     const d = selected.dimensions || hardwareDimensions[selected.type];
@@ -188,7 +227,7 @@ export default function App() {
                 <div className="transform-grid">
                   {['width','depth','height'].map((axis) => <label key={axis}><span>{axis === 'width' ? 'W' : axis === 'depth' ? 'D' : 'H'}</span><input type="number" min="0.1" step="0.1" value={selected.dimensions?.[axis] ?? ''} onChange={(e) => updateTransform(axis, e.target.value)} /></label>)}
                 </div>
-                <div className="cad-actions"><button className="cad-secondary" onClick={measureSelected}>Measure</button><button className="advanced-toggle" onClick={() => setMessage('Advanced CAD tools are staged for the next CAD layer: grid/snap, cut, hole, union, subtract, clearance and manufacturing checks.')}>Advanced CAD</button></div>
+                <div className="cad-actions"><button className="cad-secondary" onClick={measureSelected}>Measure</button><button className="cad-secondary" onClick={runClearanceCheck}>Clearance</button><button className="advanced-toggle" onClick={runManufacturingCheck}>Manufacturing Check</button></div>
                 {selected.type !== 'housing' && <button className="cad-action" onClick={createHousing}>＋ Create Housing Envelope</button>}
               </div>
             </div>
