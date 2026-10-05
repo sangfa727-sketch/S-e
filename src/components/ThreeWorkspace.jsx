@@ -4,7 +4,7 @@ import { hardwareDimensions } from '../cad.js';
 
 export default function ThreeWorkspace({ components, onSelect, onPinSelect, selectedId, selectedPin }) {
   const mountRef = useRef(null);
-  const stateRef = useRef({ scene: null, camera: null, renderer: null, raycaster: new THREE.Raycaster(), pointer: new THREE.Vector2() });
+  const stateRef = useRef({ scene: null, camera: null, renderer: null, raycaster: new THREE.Raycaster(), pointer: new THREE.Vector2(), snap: true });
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -27,6 +27,9 @@ export default function ThreeWorkspace({ components, onSelect, onPinSelect, sele
     const grid = new THREE.GridHelper(14, 28, 0x28415e, 0x14283d);
     grid.position.y = -0.55;
     scene.add(grid);
+    const snapGuide = new THREE.Group();
+    snapGuide.userData.generated = true;
+    scene.add(snapGuide);
 
     const resize = () => {
       const w = mount.clientWidth || 1, h = mount.clientHeight || 1;
@@ -85,7 +88,11 @@ export default function ThreeWorkspace({ components, onSelect, onPinSelect, sele
       const group = new THREE.Group();
       group.userData.componentId = c.id;
       group.userData.generated = true;
-      group.position.set(c.x ?? (c.xMm || 0) / 20, c.y ?? (c.yMm || 0) / 20, c.z ?? (c.zMm || 0) / 20);
+      const rawX = c.x ?? (c.xMm || 0) / 20;
+      const rawY = c.y ?? (c.yMm || 0) / 20;
+      const rawZ = c.z ?? (c.zMm || 0) / 20;
+      const snapStep = 0.5;
+      group.position.set(Math.round(rawX / snapStep) * snapStep, Math.round(rawY / snapStep) * snapStep, Math.round(rawZ / snapStep) * snapStep);
       group.rotation.set(THREE.MathUtils.degToRad(c.rx || 0), THREE.MathUtils.degToRad(c.ry || 0), THREE.MathUtils.degToRad(c.rz || 0));
       group.userData.realDimensions = d;
 
