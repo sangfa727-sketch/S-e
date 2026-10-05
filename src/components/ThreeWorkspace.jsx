@@ -2,9 +2,9 @@ import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { hardwareDimensions } from '../cad.js';
 
-export default function ThreeWorkspace({ components, onSelect, onPinSelect, selectedId, selectedPin }) {
+export default function ThreeWorkspace({ components, onSelect, onPinSelect, onTransformChange, selectedId, selectedPin }) {
   const mountRef = useRef(null);
-  const stateRef = useRef({ scene: null, camera: null, renderer: null, raycaster: new THREE.Raycaster(), pointer: new THREE.Vector2(), snap: true });
+  const stateRef = useRef({ scene: null, camera: null, renderer: null, raycaster: new THREE.Raycaster(), pointer: new THREE.Vector2(), snap: true, drag: null });
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -48,6 +48,93 @@ export default function ThreeWorkspace({ components, onSelect, onPinSelect, sele
     };
     animate();
 
+    const getPointer = (event) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      return {
+        ndcX: ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        ndcY: -((event.clientY - rect.top) / rect.height) * 2 + 1
+      };
+    };
+
+    const pick = (event) => {
+      const { ndcX, ndcY } = getPointer(event);
+      stateRef.current.pointer.set(ndcX, ndcY);
+      stateRef.current.raycaster.setFromCamera(stateRef.current.pointer, camera);
+      const hits = stateRef.current.raycaster.intersectObjects(scene.children, true);
+      return hits.find((h) => h.object.userData.componentId || h.object.userData.pin);
+    };
+
+    const handlePointerDown = (event) => {
+      if (event.button !== 0 && event.button !== 2) return;
+      const hit = pick(event);
+      if (!hit) return;
+      const componentId = hit.object.userData.componentId;
+      if (!componentId || hit.object.userData.pin) return;
+
+      const component = components.find((c) => c.id === componentId);
+      if (!component) return;
+
+      const { ndcX, ndcY } = getPointer(event);
+      stateRef.current.pointer.set(ndcX, ndcY);
+      stateRef.current.raycaster.setFromCamera(stateRef.current.pointer, camera);
+
+      const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -component.y);
+      const hitPoint = new THREE.Vector3();
+      const hasPoint = stateRef.current.raycaster.ray.intersectPlane(plane, hitPoint);
+      if (!hasPoint) return;
+
+      stateRef.current.drag = {
+        id: componentId,
+        button: event.button,
+        startX: event.clientX,
+        startY: event.clientY,
+        startRotation: component.ry || 0,
+        plane,
+        offsetX: component.x - hitPoint.x,
+        offsetZ: component.z - hitPoint.z,
+        moved: false
+      };
+      renderer.domElement.setPointerCapture?.(event.pointerId);
+      event.preventDefault();
+    };
+
+    const handlePointerMove = (event) => {
+      const drag = stateRef.current.drag;
+      if (!drag) return;
+      if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 3) drag.moved = true;
+
+      if (drag.button === 2) {
+        const delta = event.clientX - drag.startX;
+        const nextRy = Math.round((drag.startRotation + delta * 0.5) / 5) * 5;
+        onTransformChange(drag.id, { ry: nextRy });
+        return;
+      }
+
+      const { ndcX, ndcY } = getPointer(event);
+      stateRef.current.pointer.set(ndcX, ndcY);
+      stateRef.current.raycaster.setFromCamera(stateRef.current.pointer, camera);
+      const point = new THREE.Vector3();
+      if (!stateRef.current.raycaster.ray.intersectPlane(drag.plane, point)) return;
+
+      const snapMm = 2.5;
+      const xMm = Math.round(((point.x + drag.offsetX) * 20) / snapMm) * snapMm;
+      const zMm = Math.round(((point.z + drag.offsetZ) * 20) / snapMm) * snapMm;
+      onTransformChange(drag.id, { x: xMm / 20, z: zMm / 20, xMm, zMm });
+    };
+
+    const handlePointerUp = (event) => {
+      const drag = stateRef.current.drag;
+      stateRef.current.drag = null;
+      if (drag) renderer.domElement.releasePointerCapture?.(event.pointerId);
+      if (!drag || drag.moved) return;
+      const hit = pick(event);
+      if (!hit) return;
+      if (hit.object.userData.pin) onPinSelect(hit.object.userData.pin);
+      else if (hit.object.userData.componentId) onSelect(hit.object.userData.componentId);
+    };
+
+    const handleContextMenu = (event) => event.preventDefault();
+
     const handleClick = (event) => {
       const rect = renderer.domElement.getBoundingClientRect();
       stateRef.current.pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
@@ -59,10 +146,18 @@ export default function ThreeWorkspace({ components, onSelect, onPinSelect, sele
       if (hit.object.userData.pin) onPinSelect(hit.object.userData.pin);
       else onSelect(hit.object.userData.componentId);
     };
+    renderer.domElement.addEventListener('pointerdown', handlePointerDown);
+    renderer.domElement.addEventListener('pointermove', handlePointerMove);
+    renderer.domElement.addEventListener('pointerup', handlePointerUp);
+    renderer.domElement.addEventListener('contextmenu', handleContextMenu);
     renderer.domElement.addEventListener('click', handleClick);
 
     return () => {
       cancelAnimationFrame(stateRef.current.frame);
+      renderer.domElement.removeEventListener('pointerdown', handlePointerDown);
+      renderer.domElement.removeEventListener('pointermove', handlePointerMove);
+      renderer.domElement.removeEventListener('pointerup', handlePointerUp);
+      renderer.domElement.removeEventListener('contextmenu', handleContextMenu);
       renderer.domElement.removeEventListener('click', handleClick);
       window.removeEventListener('resize', resize);
       renderer.dispose();
@@ -91,8 +186,7 @@ export default function ThreeWorkspace({ components, onSelect, onPinSelect, sele
       const rawX = c.x ?? (c.xMm || 0) / 20;
       const rawY = c.y ?? (c.yMm || 0) / 20;
       const rawZ = c.z ?? (c.zMm || 0) / 20;
-      const snapStep = 0.5;
-      group.position.set(Math.round(rawX / snapStep) * snapStep, Math.round(rawY / snapStep) * snapStep, Math.round(rawZ / snapStep) * snapStep);
+      group.position.set(rawX, rawY, rawZ);
       group.rotation.set(THREE.MathUtils.degToRad(c.rx || 0), THREE.MathUtils.degToRad(c.ry || 0), THREE.MathUtils.degToRad(c.rz || 0));
       group.userData.realDimensions = d;
 
