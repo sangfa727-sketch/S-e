@@ -1,0 +1,137 @@
+import React, { useCallback, useMemo, useState } from 'react';
+import ThreeWorkspace from './components/ThreeWorkspace.jsx';
+import { t } from './i18n.js';
+
+const catalog = ['esp32','arduino','breadboard','led','resistor','servo','ultrasonic','motor'];
+const defaults = {
+  esp32: { pins: ['3V3','GND','GPIO18','GPIO23','GPIO25'], value: 'ESP32 DevKit' },
+  arduino: { pins: ['5V','GND','D13','D9','A0'], value: 'Arduino Uno' },
+  breadboard: { pins: ['POWER+','POWER-','ROW-A','ROW-B'], value: 'Standard' },
+  led: { pins: ['ANODE','CATHODE'], value: 'Red LED' },
+  resistor: { pins: ['A','B'], value: '220 Ω' },
+  servo: { pins: ['VCC','GND','SIGNAL'], value: 'SG90' },
+  ultrasonic: { pins: ['VCC','TRIG','ECHO','GND'], value: 'HC-SR04' },
+  motor: { pins: ['+','-'], value: 'DC Motor' },
+};
+
+export default function App() {
+  const [lang, setLang] = useState('en');
+  const [components, setComponents] = useState([]);
+  const [connections, setConnections] = useState([]);
+  const [selectedId, setSelectedId] = useState(null);
+  const [selectedPin, setSelectedPin] = useState(null);
+  const [status, setStatus] = useState('ready');
+  const [message, setMessage] = useState('');
+
+  const addComponent = useCallback((type) => {
+    const d = defaults[type];
+    const n = components.filter((c) => c.type === type).length;
+    const component = { id: type + '-' + Date.now(), type, x: ((n % 4) - 1.5) * 2, z: (Math.floor(n / 4) - 0.5) * 1.8, ...d };
+    setComponents((prev) => [...prev, component]);
+    setSelectedId(component.id);
+  }, [components]);
+
+  const select = useCallback((id) => {
+    setSelectedId(id);
+    setMessage('');
+  }, []);
+
+  const connectPin = useCallback((pin) => {
+    if (!selectedPin) {
+      setSelectedPin(pin);
+      setMessage(t(lang, 'connectHint'));
+      return;
+    }
+    if (selectedPin === pin) {
+      setMessage(t(lang, 'validation.self'));
+      return;
+    }
+    if (connections.some((c) => (c.a === selectedPin && c.b === pin) || (c.a === pin && c.b === selectedPin))) {
+      setMessage(t(lang, 'validation.duplicate'));
+      return;
+    }
+    const [aId, aPin] = selectedPin.split(':');
+    const [bId, bPin] = pin.split(':');
+    if (aId === bId) {
+      setMessage(t(lang, 'validation.incompatible'));
+      setSelectedPin(null);
+      return;
+    }
+    setConnections((prev) => [...prev, { a: selectedPin, b: pin, aPin, bPin }]);
+    setSelectedPin(null);
+    setMessage(t(lang, 'valid'));
+  }, [connections, lang, selectedPin]);
+
+  const run = () => {
+    setStatus('running');
+    setMessage(t(lang, 'simulationRunning'));
+  };
+  const reset = () => {
+    setStatus('ready');
+    setConnections([]);
+    setSelectedPin(null);
+    setMessage(t(lang, 'statusReady'));
+  };
+
+  const selected = useMemo(() => components.find((c) => c.id === selectedId), [components, selectedId]);
+
+  return (
+    <div className="app-shell">
+      <header className="topbar">
+        <div>
+          <div className="brand">{t(lang, 'appName')}</div>
+          <div className="subtitle">{t(lang, 'subtitle')}</div>
+        </div>
+        <div className="toolbar">
+          <button onClick={run}>▶ {t(lang, 'run')}</button>
+          <button onClick={() => setStatus('ready')}>■ {t(lang, 'stop')}</button>
+          <button onClick={reset}>↻ {t(lang, 'reset')}</button>
+          <button className="primary" onClick={() => setMessage(t(lang, 'validation.ready'))}>✓ {t(lang, 'test')}</button>
+          <div className="lang-switch">
+            <button className={lang === 'en' ? 'active' : ''} onClick={() => setLang('en')}>EN</button>
+            <button className={lang === 'my' ? 'active' : ''} onClick={() => setLang('my')}>မြန်မာ</button>
+          </div>
+        </div>
+      </header>
+
+      <main className="lab-grid">
+        <aside className="panel catalog">
+          <h2>{t(lang, 'components')}</h2>
+          <p className="hint">{t(lang, 'addHint')}</p>
+          {catalog.map((type) => (
+            <button key={type} className="component-card" onClick={() => addComponent(type)}>
+              <span className={'component-icon ' + type}>{type === 'esp32' ? 'MCU' : type === 'ultrasonic' ? 'S' : '●'}</span>
+              <span>{t(lang, 'componentTypes.' + type)}</span>
+              <span className="add">＋</span>
+            </button>
+          ))}
+        </aside>
+
+        <section className="panel workspace-panel">
+          <div className="panel-head">
+            <h2>{t(lang, 'workspace')}</h2>
+            <span className={'status ' + status}>{status === 'running' ? '● RUNNING' : '● READY'}</span>
+          </div>
+          <ThreeWorkspace components={components} onSelect={select} onPinSelect={connectPin} selectedId={selectedId} selectedPin={selectedPin} />
+          <div className="console">
+            <span className="console-dot" />
+            {message || (components.length ? t(lang, 'connectHint') : t(lang, 'statusReady'))}
+            {connections.length > 0 && <span className="connection-count">{connections.length} connection{connections.length > 1 ? 's' : ''}</span>}
+          </div>
+        </section>
+
+        <aside className="panel inspector">
+          <h2>{t(lang, 'inspector')}</h2>
+          {!selected ? <p className="hint">{t(lang, 'noSelection')}</p> : (
+            <div className="inspector-body">
+              <div className="selected-title">{t(lang, 'componentTypes.' + selected.type)}</div>
+              <label>{t(lang, 'inspectorFields.type')}<input readOnly value={selected.value} /></label>
+              <label>{t(lang, 'inspectorFields.pin')}<input readOnly value={selected.pins.join(' • ')} /></label>
+              <label>{t(lang, 'inspectorFields.value')}<input readOnly value={selected.value} /></label>
+            </div>
+          )}
+        </aside>
+      </main>
+    </div>
+  );
+}
