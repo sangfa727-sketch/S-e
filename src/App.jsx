@@ -32,6 +32,10 @@ export default function App() {
     setSelectedId(component.id);
   }, [components]);
 
+  const updateComponentTransform = useCallback((id, transform) => {
+    setComponents((prev) => prev.map((c) => c.id === id ? { ...c, ...transform } : c));
+  }, []);
+
   const select = useCallback((id) => {
     setSelectedId(id);
     setMessage('');
@@ -146,7 +150,7 @@ export default function App() {
             <h2>{t(lang, 'workspace')}</h2>
             <span className={'status ' + status}>{status === 'running' ? '● RUNNING' : '● READY'}</span>
           </div>
-          <ThreeWorkspace components={components} onSelect={select} onPinSelect={connectPin} selectedId={selectedId} selectedPin={selectedPin} />
+          <ThreeWorkspace components={components} onSelect={select} onPinSelect={connectPin} onTransformChange={updateComponentTransform} selectedId={selectedId} selectedPin={selectedPin} />
           <div className="console">
             <span className="console-dot" />
             {message || (components.length ? t(lang, 'connectHint') : t(lang, 'statusReady'))}
