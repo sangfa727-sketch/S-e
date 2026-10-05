@@ -2,13 +2,18 @@ import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { SUBTRACTION, Brush, Evaluator } from 'three-bvh-csg';
 import { hardwareDimensions, getMechanicalGeometry } from '../cad.js';
+import { createPinInteractionController } from '../pinInteraction.js';
+import { renderWirePreview, clearWirePreview } from '../wireRenderer.js';
 
-export default function ThreeWorkspace({ components, onSelect, onPinSelect, onTransformChange, selectedId, selectedPin }) {
+export default function ThreeWorkspace({ components, onSelect, onPinSelect, onTransformChange, selectedId, selectedPin, wiringRuntime = { components: [], wires: [] } }) {
   const mountRef = useRef(null);
   const stateRef = useRef({ scene: null, camera: null, renderer: null, raycaster: new THREE.Raycaster(), pointer: new THREE.Vector2(), snap: true, drag: null });
   const componentsRef = useRef(components);
+  const wiringRuntimeRef = useRef(wiringRuntime);
+  const pinControllerRef = useRef(null);
   const transformRef = useRef(onTransformChange);
   componentsRef.current = components;
+  wiringRuntimeRef.current = wiringRuntime;
   transformRef.current = onTransformChange;
 
   useEffect(() => {
@@ -46,6 +51,7 @@ export default function ThreeWorkspace({ components, onSelect, onPinSelect, onTr
     window.addEventListener('resize', resize);
 
     stateRef.current = { scene, camera, renderer, raycaster: stateRef.current.raycaster, pointer: stateRef.current.pointer };
+    pinControllerRef.current = createPinInteractionController(wiringRuntimeRef.current);
 
     const animate = () => {
       renderer.render(scene, camera);
@@ -73,6 +79,11 @@ export default function ThreeWorkspace({ components, onSelect, onPinSelect, onTr
       if (event.button !== 0 && event.button !== 2) return;
       const hit = pick(event);
       if (!hit) return;
+      if (hit.object.userData.pin && event.button === 0) {
+        const result = pinControllerRef.current?.start(hit.object.userData.pin);
+        if (result?.ok) renderer.domElement.setPointerCapture?.(event.pointerId);
+        return;
+      }
       const componentId = hit.object.userData.componentId;
       if (!componentId || hit.object.userData.pin) return;
 
@@ -104,6 +115,18 @@ export default function ThreeWorkspace({ components, onSelect, onPinSelect, onTr
     };
 
     const handlePointerMove = (event) => {
+      const interaction = pinControllerRef.current?.state?.();
+      if (interaction?.mode === 'wire-drag') {
+        const hit = pick(event);
+        const target = hit?.object?.userData?.pin;
+        if (target) {
+          const preview = pinControllerRef.current.hover(target);
+          const sourceObject = scene.getObjectByName('pin-' + interaction.sourceTerminalId);
+          const targetObject = scene.getObjectByName('pin-' + target);
+          if (sourceObject && targetObject) renderWirePreview(scene, { from: sourceObject.getWorldPosition(new THREE.Vector3()), to: targetObject.getWorldPosition(new THREE.Vector3()), valid: preview.ok });
+        }
+        return;
+      }
       const drag = stateRef.current.drag;
       if (!drag) return;
       if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 3) drag.moved = true;
@@ -128,6 +151,18 @@ export default function ThreeWorkspace({ components, onSelect, onPinSelect, onTr
     };
 
     const handlePointerUp = (event) => {
+      const interaction = pinControllerRef.current?.state?.();
+      if (interaction?.mode === 'wire-drag') {
+        const hit = pick(event);
+        const target = hit?.object?.userData?.pin;
+        if (target) {
+          pinControllerRef.current.hover(target);
+          pinControllerRef.current.commit();
+        } else pinControllerRef.current.cancel();
+        clearWirePreview(scene);
+        renderer.domElement.releasePointerCapture?.(event.pointerId);
+        return;
+      }
       const drag = stateRef.current.drag;
       stateRef.current.drag = null;
       if (drag) renderer.domElement.releasePointerCapture?.(event.pointerId);
@@ -280,6 +315,7 @@ export default function ThreeWorkspace({ components, onSelect, onPinSelect, onTr
         );
         p.position.set(Math.cos(angle) * 0.7, 0.25, Math.sin(angle) * 0.45);
         p.userData.pin = c.id + ':' + pin;
+        p.name = 'pin-' + p.userData.pin;
         group.add(p);
       });
 
