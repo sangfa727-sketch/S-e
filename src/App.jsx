@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import ThreeWorkspace from './components/ThreeWorkspace.jsx';
 import { t } from './i18n.js';
-import { hardwareDimensions, hardwareProfiles } from './cad.js';
+import { hardwareDimensions, hardwareProfiles, validateHardwareProfile } from './cad.js';
 
 const catalog = ['esp32','arduino','breadboard','led','resistor','servo','ultrasonic','motor'];
 const defaults = {
@@ -110,6 +110,11 @@ export default function App() {
     const issues = [];
     if ([d.width, d.depth, d.height].some((v) => !Number.isFinite(Number(v)) || Number(v) <= 0)) issues.push('Invalid dimensions');
     if (selected.type === 'housing') {
+      if (selected.sourceId) {
+        const source = components.find((item) => item.id === selected.sourceId);
+        const profile = source && hardwareProfiles[source.type];
+        if (profile) issues.push(...validateHardwareProfile(profile, source.dimensions));
+      }
       const wall = Number(selected.wallThicknessMm ?? 2.5);
       const clearance = Number(selected.clearanceMm ?? 1.5);
       const hole = Number(selected.mountingHoleDiameterMm ?? 3.2);
