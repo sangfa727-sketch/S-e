@@ -225,7 +225,8 @@ export default function App() {
           <h2>{t(lang, 'inspector')}</h2>
           {!selected ? <p className="hint">{t(lang, 'noSelection')}</p> : (
             <div className="inspector-body">
-              <div className="selected-title">{t(lang, 'componentTypes.' + selected.type)}</div>\n              {selected.hardwareProfileId && hardwareLibrary[selected.hardwareProfileId] && <p className="hint">Model status: {hardwareLibrary[selected.hardwareProfileId]?.verification || 'unverified reference'}</p>}
+              <div className="selected-title">{t(lang, 'componentTypes.' + selected.type)}</div>
+              {selected.hardwareProfileId && hardwareLibrary[selected.hardwareProfileId] && <p className="hint">Model status: {hardwareLibrary[selected.hardwareProfileId]?.verification || 'unverified reference'}</p>}
               <label>{t(lang, 'inspectorFields.type')}<input readOnly value={selected.value} /></label>
               <label>{t(lang, 'inspectorFields.pin')}<input readOnly value={selected.pins.join(' • ')} /></label>
               <label>{t(lang, 'inspectorFields.value')}<input readOnly value={selected.value} /></label>
