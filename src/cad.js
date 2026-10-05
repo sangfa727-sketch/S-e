@@ -86,15 +86,64 @@ export function resolveHardwareProfileId(id) { return hardwareProfileAliases[id]
 
 export function validateHardwareProfile(profile, board = {}) {
   const issues = [];
-  const width = Number(board.width), depth = Number(board.depth);
+  const width = Number(board.width), depth = Number(board.depth), height = Number(board.height);
   if (!profile || !Number.isFinite(width) || !Number.isFinite(depth)) return ['Missing board dimensions or profile'];
-  (profile.mountingHoles ?? []).forEach((hole, index) => {
+  const geometry = normalizeMechanicalGeometry(profile);
+  (geometry.mountingHoles ?? []).forEach((hole, index) => {
     const diameter = Number(hole.diameter ?? 3.2);
-    if (Math.abs(Number(hole.x)) + diameter / 2 > width / 2 || Math.abs(Number(hole.z)) + diameter / 2 > depth / 2) issues.push(`Mounting hole ${index + 1} is outside board envelope`);
+    const x = Number(hole.x), z = Number(hole.z);
+    if (!Number.isFinite(x) || !Number.isFinite(z)) {
+      issues.push(`Mounting hole ${index + 1} has no verified center coordinate`);
+      return;
+    }
+    if (Math.abs(x) + diameter / 2 > width / 2 || Math.abs(z) + diameter / 2 > depth / 2) {
+      issues.push(`Mounting hole ${index + 1} is outside board envelope`);
+    }
+    if (diameter <= 0) issues.push(`Mounting hole ${index + 1} has invalid diameter`);
   });
-  (profile.connectors ?? []).forEach((connector) => {
-    if (!['front','rear','left','right'].includes(connector.face)) issues.push(`${connector.id || 'connector'} has invalid face`);
-    if (Number(connector.width) <= 0 || Number(connector.height) <= 0 || Number(connector.depth) <= 0) issues.push(`${connector.id || 'connector'} has invalid cutout dimensions`);
+  const seenKeepouts = [];
+  (geometry.keepouts ?? []).forEach((connector) => {
+    const name = connector.id || 'keepout';
+    if (!['front','rear','left','right'].includes(connector.face)) issues.push(`${name} has invalid face`);
+    if (Number(connector.width) <= 0 || Number(connector.height) <= 0 || Number(connector.depth) <= 0) issues.push(`${name} has invalid cutout dimensions`);
+    if (Number.isFinite(Number(connector.x)) && Number.isFinite(Number(connector.z))) {
+      seenKeepouts.forEach((other) => {
+        if (connector.face !== other.face) return;
+        const overlapX = Math.abs(Number(connector.x) - Number(other.x)) < (Number(connector.width) + Number(other.width)) / 2;
+        const overlapZ = Math.abs(Number(connector.z ?? 0) - Number(other.z ?? 0)) < (Number(connector.height) + Number(other.height)) / 2;
+        if (overlapX && overlapZ) issues.push(`${name} overlaps ${other.id || 'keepout'} on the same face`);
+      });
+      seenKeepouts.push(connector);
+    }
+  });
+  if (Number.isFinite(height) && height <= 0) issues.push('Board height must be positive');
+  return issues;
+}
+
+export function validateHousingGeometry(housing, source) {
+  const issues = [];
+  if (!housing || !source) return ['Missing housing or source hardware'];
+  const hd = source.dimensions ?? {};
+  const wall = Number(housing.wallThicknessMm ?? 2.5);
+  const clearance = Number(housing.clearanceMm ?? 1.5);
+  const outer = housing.dimensions ?? {};
+  if (Number(outer.width) < Number(hd.width) + 2 * (wall + clearance)) issues.push('Housing width does not provide wall plus clearance envelope');
+  if (Number(outer.depth) < Number(hd.depth) + 2 * (wall + clearance)) issues.push('Housing depth does not provide wall plus clearance envelope');
+  if (Number(outer.height) < Number(hd.height) + clearance + 2 * wall) issues.push('Housing height does not provide wall plus clearance envelope');
+  (housing.connectors ?? []).forEach((opening) => {
+    const face = opening.face;
+    const span = face === 'left' || face === 'right' ? Number(outer.depth) : Number(outer.width);
+    const center = Number(opening.x ?? 0);
+    const half = Number(opening.width ?? 0) / 2;
+    if (half <= 0) issues.push(`${opening.id || 'connector'} has no opening width`);
+    else if (Math.abs(center) + half > span / 2 - wall) issues.push(`${opening.id || 'connector'} is too close to the housing edge`);
+  });
+  const holes = housing.mountingHoles ?? [];
+  const holeDiameter = Number(housing.mountingHoleDiameterMm ?? 3.2);
+  holes.forEach((hole, index) => {
+    const x = Number(hole.x), z = Number(hole.z);
+    if (!Number.isFinite(x) || !Number.isFinite(z)) issues.push(`Mounting hole ${index + 1} lacks verified coordinates`);
+    else if (Math.abs(x) + holeDiameter / 2 > Number(outer.width) / 2 - wall || Math.abs(z) + holeDiameter / 2 > Number(outer.depth) / 2 - wall) issues.push(`Mounting hole ${index + 1} is too close to the housing wall`);
   });
   return issues;
 }
