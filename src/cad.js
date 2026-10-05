@@ -11,6 +11,26 @@ export const hardwareDimensions = {
 
 export const defaultTransform = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, sx: 1, sy: 1, sz: 1 };
 
+export const hardwareProfiles = {
+  esp32: {
+    revision: 'ESP32 DevKit reference',
+    mountingHoles: [{ x: -25, z: -10 }, { x: 25, z: -10 }, { x: -25, z: 10 }, { x: 25, z: 10 }],
+    connectors: [
+      { id: 'usb', type: 'usb', face: 'front', width: 12, height: 6, depth: 8, x: 0, y: 0 },
+      { id: 'header', type: 'gpio', face: 'rear', width: 30, height: 5, depth: 8, x: 0, y: 0 }
+    ]
+  },
+  arduino: {
+    revision: 'Arduino Uno reference',
+    mountingHoles: [{ x: -27, z: -19 }, { x: 27, z: -19 }, { x: -27, z: 19 }, { x: 27, z: 19 }],
+    connectors: [
+      { id: 'usb', type: 'usb', face: 'front', width: 14, height: 7, depth: 9, x: -10, y: 0 },
+      { id: 'power', type: 'power', face: 'front', width: 9, height: 9, depth: 9, x: 12, y: 0 },
+      { id: 'header', type: 'gpio', face: 'rear', width: 45, height: 5, depth: 8, x: 0, y: 0 }
+    ]
+  }
+};
+
 export function housingDimensions(component, wall = 2.5, clearance = 1.5) {
   const d = hardwareDimensions[component.type] ?? { width: 40, depth: 30, height: 15 };
   return {
