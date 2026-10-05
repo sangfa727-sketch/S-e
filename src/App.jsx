@@ -159,10 +159,17 @@ export default function App() {
 
   const createHousing = () => {
     if (!selected || selected.type === 'housing') return;
-    const d = selected.dimensions || hardwareDimensions[selected.type];
+    const fallbackDimensions = selected.dimensions || hardwareDimensions[selected.type];
     const profileId = selected.hardwareProfileId ?? resolveHardwareProfileId(selected.type);
     const geometry = profileId ? getMechanicalGeometry(profileId) : { mountingHoles: [], keepouts: [], status: 'reference', source: null, sourceUrl: null };
     const profile = hardwareProfiles[selected.type] ?? { revision: 'generic reference', mountingHoles: [], connectors: [] };
+    const outlineWidth = Number(geometry?.outline?.overallWidth ?? geometry?.outline?.bottomWidth);
+    const outlineDepth = Number(geometry?.outline?.overallDepth);
+    const d = {
+      ...fallbackDimensions,
+      width: Number.isFinite(outlineWidth) ? outlineWidth : fallbackDimensions.width,
+      depth: Number.isFinite(outlineDepth) ? outlineDepth : fallbackDimensions.depth
+    };
     const housing = { id: 'housing-' + Date.now(), type: 'housing', value: selected.value + ' Housing', pins: [], dimensions: { width: d.width + 7, depth: d.depth + 7, height: d.height + 6 }, wallThicknessMm: 2.5, clearanceMm: 1.5, profileRevision: profile.revision, hardwareProfileId: profileId, mechanicalGeometryStatus: geometry.status, mechanicalSource: geometry.source, mountingHoles: geometry.mountingHoles, connectors: geometry.keepouts, mountingHoleDiameterMm: 3.2, mountingHoleInsetMm: 4, usbCutoutWidthMm: 12, usbCutoutHeightMm: 6, usbCutoutDepthMm: 8, usbOffsetXMm: 0, usbOffsetYMm: 0, gpioCutoutWidthMm: 30, gpioCutoutHeightMm: 5, gpioCutoutDepthMm: 8, gpioOffsetXMm: 0, gpioOffsetYMm: 0, x: selected.x, y: selected.y || 0, z: selected.z, xMm: selected.xMm || 0, yMm: selected.yMm || 0, zMm: selected.zMm || 0, rx: 0, ry: 0, rz: 0, sourceId: selected.id };
     setComponents((prev) => [...prev, housing]);
     setSelectedId(housing.id);
