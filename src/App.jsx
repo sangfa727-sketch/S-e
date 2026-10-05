@@ -76,6 +76,12 @@ export default function App() {
 
   const selected = useMemo(() => components.find((c) => c.id === selectedId), [components, selectedId]);
 
+  const measureSelected = useCallback(() => {
+    if (!selected) return;
+    const d = selected.dimensions || {};
+    setMessage(`Measured: W ${d.width ?? '—'} mm × D ${d.depth ?? '—'} mm × H ${d.height ?? '—'} mm`);
+  }, [selected]);
+
   const updateTransform = useCallback((field, rawValue) => {
     if (!selectedId) return;
     const value = Number(rawValue);
@@ -178,7 +184,7 @@ export default function App() {
                 <div className="transform-grid">
                   {['width','depth','height'].map((axis) => <label key={axis}><span>{axis === 'width' ? 'W' : axis === 'depth' ? 'D' : 'H'}</span><input type="number" min="0.1" step="0.1" value={selected.dimensions?.[axis] ?? ''} onChange={(e) => updateTransform(axis, e.target.value)} /></label>)}
                 </div>
-                <button className="advanced-toggle" onClick={() => setMessage('Advanced CAD tools are staged for the next CAD layer: grid/snap, measure, cut, hole, union, subtract, clearance and manufacturing checks.')}>Advanced CAD</button>
+                <div className="cad-actions"><button className="cad-secondary" onClick={measureSelected}>Measure</button><button className="advanced-toggle" onClick={() => setMessage('Advanced CAD tools are staged for the next CAD layer: grid/snap, cut, hole, union, subtract, clearance and manufacturing checks.')}>Advanced CAD</button></div>
                 {selected.type !== 'housing' && <button className="cad-action" onClick={createHousing}>＋ Create Housing Envelope</button>}
               </div>
             </div>
