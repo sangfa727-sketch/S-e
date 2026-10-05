@@ -1,4 +1,5 @@
 import { simulateCircuit, evaluateComponent } from './physicsEngine.js';
+import { assignElectricalNodes, detectElectricalConnectionIssues } from './wiringRuntime.js';
 
 function normalizeTerminal(terminal) {
   return {
@@ -98,5 +99,28 @@ export function runPhysicsSimulation(runtime, limits = {}) {
     ...simulation,
     circuit,
     components: componentReports,
+  };
+}
+
+
+export function runWiredPhysicsSimulation(wiringRuntime, limits = {}) {
+  const connectionCheck = detectElectricalConnectionIssues(wiringRuntime);
+  if (!connectionCheck.ok) {
+    return {
+      ok: false,
+      connectionIssues: connectionCheck.issues,
+      circuit: null,
+      components: [],
+    };
+  }
+
+  const assigned = assignElectricalNodes(wiringRuntime);
+  const runtime = createPhysicsRuntime(assigned);
+  const simulation = runPhysicsSimulation(runtime, limits);
+
+  return {
+    ok: true,
+    ...simulation,
+    wiring: assigned,
   };
 }
