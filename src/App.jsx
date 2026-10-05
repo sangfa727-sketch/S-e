@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import ThreeWorkspace from './components/ThreeWorkspace.jsx';
 import { t } from './i18n.js';
-import { hardwareDimensions, hardwareProfiles, hardwareLibrary, hardwareProfileAliases, resolveHardwareProfileId, getMechanicalGeometry, componentModelStatus, validateHardwareProfile, validateHousingGeometry } from './cad.js';
+import { hardwareDimensions, hardwareProfiles, hardwareLibrary, hardwareProfileAliases, resolveHardwareProfileId, getMechanicalGeometry, componentModelStatus, validateHardwareProfile, validateHousingGeometry, validateMechanicalGeometrySource } from './cad.js';
 
 const catalog = ['esp32','arduino','breadboard','led','resistor','servo','ultrasonic','motor'];
 const defaults = {
@@ -118,6 +118,7 @@ export default function App() {
         if (profile) issues.push(...validateHardwareProfile(profile, source.dimensions));
         if (source && profileId) {
           const geometry = getMechanicalGeometry(profileId);
+          issues.push(...validateMechanicalGeometrySource(geometry).map((issue) => `Mechanical source: ${issue}`));
           if (geometry.status !== 'verified') issues.push(`Mechanical geometry status: ${geometry.status}`);
         }
       }
@@ -160,7 +161,7 @@ export default function App() {
     if (!selected || selected.type === 'housing') return;
     const d = selected.dimensions || hardwareDimensions[selected.type];
     const profileId = selected.hardwareProfileId ?? resolveHardwareProfileId(selected.type);
-    const geometry = profileId ? getMechanicalGeometry(profileId) : { mountingHoles: [], keepouts: [], status: 'reference' };
+    const geometry = profileId ? getMechanicalGeometry(profileId) : { mountingHoles: [], keepouts: [], status: 'reference', source: null, sourceUrl: null };
     const profile = hardwareProfiles[selected.type] ?? { revision: 'generic reference', mountingHoles: [], connectors: [] };
     const housing = { id: 'housing-' + Date.now(), type: 'housing', value: selected.value + ' Housing', pins: [], dimensions: { width: d.width + 7, depth: d.depth + 7, height: d.height + 6 }, wallThicknessMm: 2.5, clearanceMm: 1.5, profileRevision: profile.revision, hardwareProfileId: profileId, mechanicalGeometryStatus: geometry.status, mechanicalSource: geometry.source, mountingHoles: geometry.mountingHoles, connectors: geometry.keepouts, mountingHoleDiameterMm: 3.2, mountingHoleInsetMm: 4, usbCutoutWidthMm: 12, usbCutoutHeightMm: 6, usbCutoutDepthMm: 8, usbOffsetXMm: 0, usbOffsetYMm: 0, gpioCutoutWidthMm: 30, gpioCutoutHeightMm: 5, gpioCutoutDepthMm: 8, gpioOffsetXMm: 0, gpioOffsetYMm: 0, x: selected.x, y: selected.y || 0, z: selected.z, xMm: selected.xMm || 0, yMm: selected.yMm || 0, zMm: selected.zMm || 0, rx: 0, ry: 0, rz: 0, sourceId: selected.id };
     setComponents((prev) => [...prev, housing]);
@@ -261,7 +262,7 @@ export default function App() {
         ['gpioCutoutWidthMm','GPIO W'],['gpioCutoutHeightMm','GPIO H'],['gpioCutoutDepthMm','GPIO D'],['gpioOffsetXMm','GPIO X']
       ].map(([field,label]) => <label key={field}><span>{label}</span><input type="number" min="0" step="0.1" value={selected[field] ?? 0} onChange={(e) => updateHousingParameter(field, e.target.value)} /></label>)}
     </div>
-    <div className="unit">Profile: {selected.profileRevision || 'generic reference'} • {selected.mountingHoles?.length || 0} mounting holes • {selected.connectors?.length || 0} connector groups</div>
+    <div className="unit">Profile: {selected.profileRevision || 'generic reference'} • Geometry: {selected.mechanicalGeometryStatus || 'reference'} • {selected.mountingHoles?.length || 0} mounting holes • {selected.connectors?.length || 0} connector groups</div>
     {selected.connectors?.length ? <div className="housing-params">
       <div className="transform-heading">Connector Access</div>
       <div className="unit">Profile positions are editable in millimetres.</div>
