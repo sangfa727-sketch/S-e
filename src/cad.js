@@ -1,6 +1,6 @@
 export const hardwareDimensions = {
-  esp32: { width: 55, depth: 28, height: 13 },
-  arduino: { width: 68.6, depth: 53.4, height: 15 },
+  esp32DevKitCV4: { width: 55, depth: 28, height: 13 },
+  arduinoUnoR3: { width: 68.6, depth: 53.4, height: 15 },
   breadboard: { width: 83, depth: 55, height: 10 },
   led: { width: 5, depth: 5, height: 8.6 },
   resistor: { width: 2.3, depth: 2.3, height: 6.3 },
@@ -11,11 +11,32 @@ export const hardwareDimensions = {
 
 export const defaultTransform = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, sx: 1, sy: 1, sz: 1 };
 
-export const hardwareProfileIds = Object.freeze(['arduino','esp32']);
+export const hardwareProfileIds = Object.freeze(['arduinoUnoR3','arduinoUnoR3Smd','esp32DevKitCV4']);
 
 export const hardwareLibrary = Object.freeze({
-  arduino: { id: 'arduino', manufacturer: 'Arduino', model: 'UNO', variant: 'reference', verification: 'reference-pending', sourceType: 'manufacturer-datasheet-required' },
-  esp32: { id: 'esp32', manufacturer: 'Espressif', model: 'ESP32 DevKit', variant: 'reference', verification: 'reference-pending', sourceType: 'manufacturer-datasheet-required' },
+  arduinoUnoR3: {
+    id: 'arduinoUnoR3', manufacturer: 'Arduino', model: 'UNO R3', partFamily: 'A000066',
+    verification: 'mechanically-source-verified', sourceType: 'manufacturer-datasheet',
+    board: { width: 66.04, depth: 50.8 },
+    mountingHoles: [{ id: 'H1', diameter: 3.2 }, { id: 'H2', diameter: 3.2 }, { id: 'H3', diameter: 3.2 }, { id: 'H4', diameter: 3.2 }],
+    source: 'Arduino UNO R3 A000066 datasheet, mechanical outline / mounting holes'
+  },
+  arduinoUnoR3Smd: {
+    id: 'arduinoUnoR3Smd', manufacturer: 'Arduino', model: 'UNO R3 SMD', partFamily: 'A000073',
+    verification: 'source-identified-pending-mechanical-extraction', sourceType: 'manufacturer-documentation',
+    source: 'Arduino UNO R3 SMD official documentation'
+  },
+  esp32DevKitCV4: {
+    id: 'esp32DevKitCV4', manufacturer: 'Espressif', model: 'ESP32-DevKitC V4', variant: 'V4',
+    verification: 'mechanical-source-verified-partial', sourceType: 'manufacturer-dimensions-document',
+    board: { width: 27.9, depth: 54.4 },
+    source: 'Espressif ESP32-DevKitC V4 official dimensions documentation'
+  }
+});
+
+export const hardwareProfileAliases = Object.freeze({
+  arduino: 'arduinoUnoR3',
+  esp32: 'esp32DevKitCV4'
 });
 
 export const componentModelStatus = Object.freeze({
@@ -23,6 +44,8 @@ export const componentModelStatus = Object.freeze({
   verified: 'Mechanically verified against the declared manufacturer part/revision.',
   behavioral: 'Electrical/physical behavior model verified against declared specifications.',
 });
+
+export function resolveHardwareProfileId(id) { return hardwareProfileAliases[id] ?? id; }
 
 export function validateHardwareProfile(profile, board = {}) {
   const issues = [];
