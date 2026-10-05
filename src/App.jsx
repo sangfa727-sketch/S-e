@@ -107,7 +107,7 @@ export default function App() {
   const createHousing = () => {
     if (!selected || selected.type === 'housing') return;
     const d = selected.dimensions || hardwareDimensions[selected.type];
-    const housing = { id: 'housing-' + Date.now(), type: 'housing', value: selected.value + ' Housing', pins: [], dimensions: { width: d.width + 7, depth: d.depth + 7, height: d.height + 6 }, x: selected.x, y: selected.y || 0, z: selected.z, xMm: selected.xMm || 0, yMm: selected.yMm || 0, zMm: selected.zMm || 0, rx: 0, ry: 0, rz: 0, sourceId: selected.id };
+    const housing = { id: 'housing-' + Date.now(), type: 'housing', value: selected.value + ' Housing', pins: [], dimensions: { width: d.width + 7, depth: d.depth + 7, height: d.height + 6 }, wallThicknessMm: 2.5, clearanceMm: 1.5, mountingHoleDiameterMm: 3.2, mountingHoleInsetMm: 4, usbCutoutWidthMm: 12, usbCutoutHeightMm: 6, usbCutoutDepthMm: 8, usbOffsetXMm: 0, x: selected.x, y: selected.y || 0, z: selected.z, xMm: selected.xMm || 0, yMm: selected.yMm || 0, zMm: selected.zMm || 0, rx: 0, ry: 0, rz: 0, sourceId: selected.id };
     setComponents((prev) => [...prev, housing]);
     setSelectedId(housing.id);
     setMessage('Housing envelope created from hardware dimensions.');
