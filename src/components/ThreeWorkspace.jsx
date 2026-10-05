@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
+import { hardwareDimensions } from '../cad.js';
 
 export default function ThreeWorkspace({ components, onSelect, onPinSelect, selectedId, selectedPin }) {
   const mountRef = useRef(null);
@@ -80,16 +81,20 @@ export default function ThreeWorkspace({ components, onSelect, onPinSelect, sele
     };
 
     components.forEach((c) => {
+      const d = hardwareDimensions[c.type] ?? c.dimensions ?? { width: 40, depth: 30, height: 15 };
       const group = new THREE.Group();
       group.userData.componentId = c.id;
       group.userData.generated = true;
       group.position.set(c.x, 0, c.z);
+      group.userData.realDimensions = d;
 
       const geometry = c.type === 'led' ? new THREE.CylinderGeometry(0.18, 0.22, 0.45, 20)
         : c.type === 'resistor' ? new THREE.CapsuleGeometry(0.12, 0.7, 6, 12)
         : new THREE.BoxGeometry(c.type === 'breadboard' ? 3.8 : 1.7, 0.28, c.type === 'breadboard' ? 2.2 : 1.15);
       const material = new THREE.MeshStandardMaterial({ color: palette[c.type] ?? 0x54708c, metalness: 0.2, roughness: 0.65 });
       const mesh = new THREE.Mesh(geometry, material);
+      const realScale = Math.max(d.width, d.depth) / 55;
+      mesh.scale.setScalar(realScale);
       mesh.userData.componentId = c.id;
       group.add(mesh);
 
