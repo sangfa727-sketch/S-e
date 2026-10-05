@@ -27,7 +27,7 @@ export default function App() {
   const addComponent = useCallback((type) => {
     const d = defaults[type];
     const n = components.filter((c) => c.type === type).length;
-    const component = { id: type + '-' + Date.now(), type, x: ((n % 4) - 1.5) * 2, z: (Math.floor(n / 4) - 0.5) * 1.8, dimensions: hardwareDimensions[type], ...d };
+    const component = { id: type + '-' + Date.now(), type, x: ((n % 4) - 1.5) * 2, y: 0, z: (Math.floor(n / 4) - 0.5) * 1.8, xMm: ((n % 4) - 1.5) * 40, yMm: 0, zMm: (Math.floor(n / 4) - 0.5) * 36, rx: 0, ry: 0, rz: 0, dimensions: hardwareDimensions[type], ...d };
     setComponents((prev) => [...prev, component]);
     setSelectedId(component.id);
   }, [components]);
@@ -75,10 +75,29 @@ export default function App() {
   };
 
   const selected = useMemo(() => components.find((c) => c.id === selectedId), [components, selectedId]);
+
+  const updateTransform = useCallback((field, rawValue) => {
+    if (!selectedId) return;
+    const value = Number(rawValue);
+    if (!Number.isFinite(value)) return;
+    setComponents((prev) => prev.map((c) => {
+      if (c.id !== selectedId) return c;
+      const next = { ...c };
+      if (field === 'x' || field === 'y' || field === 'z') {
+        next[field + 'Mm'] = value;
+        next[field] = value / 20;
+      } else if (field === 'rx' || field === 'ry' || field === 'rz') {
+        next[field] = value;
+      } else if (field === 'width' || field === 'depth' || field === 'height') {
+        next.dimensions = { ...(c.dimensions || {}), [field]: value };
+      }
+      return next;
+    }));
+  }, [selectedId]);
   const createHousing = () => {
     if (!selected || selected.type === 'housing') return;
     const d = selected.dimensions || hardwareDimensions[selected.type];
-    const housing = { id: 'housing-' + Date.now(), type: 'housing', value: selected.value + ' Housing', pins: [], dimensions: { width: d.width + 7, depth: d.depth + 7, height: d.height + 6 }, x: selected.x, z: selected.z, sourceId: selected.id };
+    const housing = { id: 'housing-' + Date.now(), type: 'housing', value: selected.value + ' Housing', pins: [], dimensions: { width: d.width + 7, depth: d.depth + 7, height: d.height + 6 }, x: selected.x, y: selected.y || 0, z: selected.z, xMm: selected.xMm || 0, yMm: selected.yMm || 0, zMm: selected.zMm || 0, rx: 0, ry: 0, rz: 0, sourceId: selected.id };
     setComponents((prev) => [...prev, housing]);
     setSelectedId(housing.id);
     setMessage('Housing envelope created from hardware dimensions.');
@@ -138,13 +157,28 @@ export default function App() {
               <label>{t(lang, 'inspectorFields.pin')}<input readOnly value={selected.pins.join(' • ')} /></label>
               <label>{t(lang, 'inspectorFields.value')}<input readOnly value={selected.value} /></label>
               <div className="cad-section">
-                <div className="cad-title">Precision CAD</div>
+                <div className="cad-title">Precision CAD <span className="mode-badge">Basic</span></div>
+                <div className="transform-group">
+                  <div className="transform-heading">Position <span>mm</span></div>
+                  <div className="transform-grid">
+                    {['x','y','z'].map((axis) => <label key={axis}><span>{axis.toUpperCase()}</span><input type="number" step="0.1" value={selected[axis + 'Mm'] ?? selected[axis] * 20 ?? 0} onChange={(e) => updateTransform(axis, e.target.value)} /></label>)}
+                  </div>
+                  <div className="transform-heading">Rotation <span>deg</span></div>
+                  <div className="transform-grid">
+                    {['rx','ry','rz'].map((axis) => <label key={axis}><span>{axis.slice(1).toUpperCase()}</span><input type="number" step="1" value={selected[axis] ?? 0} onChange={(e) => updateTransform(axis, e.target.value)} /></label>)}
+                  </div>
+                </div>
                 <div className="dimension-grid">
                   <div><span>W</span><strong>{selected.dimensions?.width || hardwareDimensions[selected.type]?.width || '—'}</strong></div>
                   <div><span>D</span><strong>{selected.dimensions?.depth || hardwareDimensions[selected.type]?.depth || '—'}</strong></div>
                   <div><span>H</span><strong>{selected.dimensions?.height || hardwareDimensions[selected.type]?.height || '—'}</strong></div>
                 </div>
                 <div className="unit">millimetres (mm) • real-world reference</div>
+                <div className="transform-heading">Size <span>mm</span></div>
+                <div className="transform-grid">
+                  {['width','depth','height'].map((axis) => <label key={axis}><span>{axis === 'width' ? 'W' : axis === 'depth' ? 'D' : 'H'}</span><input type="number" min="0.1" step="0.1" value={selected.dimensions?.[axis] ?? ''} onChange={(e) => updateTransform(axis, e.target.value)} /></label>)}
+                </div>
+                <button className="advanced-toggle" onClick={() => setMessage('Advanced CAD tools are staged for the next CAD layer: grid/snap, measure, cut, hole, union, subtract, clearance and manufacturing checks.')}>Advanced CAD</button>
                 {selected.type !== 'housing' && <button className="cad-action" onClick={createHousing}>＋ Create Housing Envelope</button>}
               </div>
             </div>
