@@ -81,7 +81,7 @@ export default function ThreeWorkspace({ components, onSelect, onPinSelect, sele
     };
 
     components.forEach((c) => {
-      const d = hardwareDimensions[c.type] ?? c.dimensions ?? { width: 40, depth: 30, height: 15 };
+      const d = c.dimensions ?? hardwareDimensions[c.type] ?? { width: 40, depth: 30, height: 15 };
       const group = new THREE.Group();
       group.userData.componentId = c.id;
       group.userData.generated = true;
