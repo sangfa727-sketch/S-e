@@ -172,7 +172,16 @@ export function validateHardwareProfile(profile, board = {}) {
 export function validateHousingGeometry(housing, source) {
   const issues = [];
   if (!housing || !source) return ['Missing housing or source hardware'];
-  const hd = source.dimensions ?? {};
+  const profileId = source.hardwareProfileId ?? resolveHardwareProfileId(source.type);
+  const geometry = profileId ? getMechanicalGeometry(profileId) : null;
+  const profileWidth = Number(geometry?.outline?.overallWidth ?? geometry?.outline?.bottomWidth);
+  const profileDepth = Number(geometry?.outline?.overallDepth);
+  const sourceDimensions = source.dimensions ?? {};
+  const hd = {
+    ...sourceDimensions,
+    width: Number.isFinite(profileWidth) ? profileWidth : sourceDimensions.width,
+    depth: Number.isFinite(profileDepth) ? profileDepth : sourceDimensions.depth
+  };
   const wall = Number(housing.wallThicknessMm ?? 2.5);
   const clearance = Number(housing.clearanceMm ?? 1.5);
   const outer = housing.dimensions ?? {};
