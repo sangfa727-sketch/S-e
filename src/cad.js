@@ -16,10 +16,12 @@ export const hardwareProfileIds = Object.freeze(['arduinoUnoR3','arduinoUnoR3Smd
 export const hardwareLibrary = Object.freeze({
   arduinoUnoR3: {
     id: 'arduinoUnoR3', manufacturer: 'Arduino', model: 'UNO R3', partFamily: 'A000066',
-    verification: 'mechanically-source-verified', sourceType: 'manufacturer-datasheet',
-    board: { width: 66.04, depth: 50.8 },
+    verification: 'mechanically-source-verified-partial', sourceType: 'manufacturer-datasheet',
+    board: { width: 66.04, depth: 50.8, thickness: 1.6 },
+    outline: { overallWidth: 66.04, overallDepth: 50.8, topHoleOffsetX: 15.24, topHoleOffsetY: 2.54, holeDiameter: 3.2 },
     mountingHoles: [{ id: 'H1', diameter: 3.2 }, { id: 'H2', diameter: 3.2 }, { id: 'H3', diameter: 3.2 }, { id: 'H4', diameter: 3.2 }],
-    source: 'Arduino UNO R3 A000066 datasheet, mechanical outline / mounting holes'
+    source: 'Arduino UNO R3 A000066 official datasheet, Mechanical Information / Board Outline & Mounting Holes',
+    sourceUrl: 'https://docs.arduino.cc/resources/datasheets/A000066-datasheet.pdf'
   },
   arduinoUnoR3Smd: {
     id: 'arduinoUnoR3Smd', manufacturer: 'Arduino', model: 'UNO R3 SMD', partFamily: 'A000073',
@@ -29,8 +31,10 @@ export const hardwareLibrary = Object.freeze({
   esp32DevKitCV4: {
     id: 'esp32DevKitCV4', manufacturer: 'Espressif', model: 'ESP32-DevKitC V4', variant: 'V4',
     verification: 'mechanical-source-verified-partial', sourceType: 'manufacturer-dimensions-document',
-    board: { width: 27.9, depth: 54.4 },
-    source: 'Espressif ESP32-DevKitC V4 official dimensions documentation'
+    board: { width: 54.4, depth: 27.9, thickness: 1.6 },
+    outline: { bottomWidth: 54.4, topWidth: 48.2, overallDepth: 27.9 },
+    source: 'Espressif ESP32-DevKitC V4 official dimensions documentation and dimensions source/DXF',
+    sourceUrl: 'https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32/esp32-devkitc/user_guide.html'
   }
 });
 
