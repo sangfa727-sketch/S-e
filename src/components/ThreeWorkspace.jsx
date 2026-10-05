@@ -203,6 +203,25 @@ export default function ThreeWorkspace({ components, onSelect, onPinSelect, onTr
         const wall = Math.max(1.5, Number(c.wallThicknessMm ?? 2.5));
         const w = d.width / unit, h = d.height / unit, dep = d.depth / unit;
         const source = componentsRef.current.find((item) => item.id === c.sourceId);
+      if (c.type === 'housing' && source) {
+        const housingGroup = new THREE.Group();
+        housingGroup.name = 'housing-assembly';
+        const boardD = source.dimensions || d;
+        const board = new THREE.Mesh(
+          new THREE.BoxGeometry(Number(boardD.width) / unit, Number(boardD.height) / unit, Number(boardD.depth) / unit),
+          new THREE.MeshStandardMaterial({ color: 0x1f6f5b, roughness: 0.75, metalness: 0.05 })
+        );
+        board.position.y = (wall + Number(c.clearanceMm ?? 1.5) + Number(boardD.height) / 2) / unit;
+        housingGroup.add(board);
+        const postRadius = Math.max(1.5, Number(c.mountingHoleDiameterMm ?? 3.2) / 2 - 0.4) / unit;
+        (c.mountingHoles || []).forEach((hole) => {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(postRadius, postRadius, Math.max(2, Number(c.wallThicknessMm ?? 2.5)) / unit, 16), new THREE.MeshStandardMaterial({ color: 0x6b7280 }));
+          post.position.set(Number(hole.x) / unit, Number(c.wallThicknessMm ?? 2.5) / unit / 2, Number(hole.z) / unit);
+          housingGroup.add(post);
+        });
+        housingGroup.userData.componentId = c.id;
+        group.add(housingGroup);
+      }
         const sd = source?.dimensions ?? d;
         const clearance = Math.max(0, Number(c.clearanceMm ?? 1.5));
         const innerW = Math.max(1, (Number(sd.width) + clearance * 2) / unit);
