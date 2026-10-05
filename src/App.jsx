@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import ThreeWorkspace from './components/ThreeWorkspace.jsx';
 import { t } from './i18n.js';
-import { hardwareDimensions, hardwareProfiles, validateHardwareProfile } from './cad.js';
+import { hardwareDimensions, hardwareProfiles, hardwareLibrary, componentModelStatus, validateHardwareProfile } from './cad.js';
 
 const catalog = ['esp32','arduino','breadboard','led','resistor','servo','ultrasonic','motor'];
 const defaults = {
@@ -212,7 +212,7 @@ export default function App() {
 
         <aside className="panel inspector">
           <h2>{t(lang, 'inspector')}</h2>
-          {!selected ? <p className="hint">{t(lang, 'noSelection')}</p> : (
+          {!selected ? <p className="hint">{t(lang, 'noSelection')}</p>\n          {selected && hardwareLibrary[selected.type] && <p className="hint">Model status: {hardwareLibrary[selected.type]?.verification || 'unverified reference'}</p>} : (
             <div className="inspector-body">
               <div className="selected-title">{t(lang, 'componentTypes.' + selected.type)}</div>
               <label>{t(lang, 'inspectorFields.type')}<input readOnly value={selected.value} /></label>
