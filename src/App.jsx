@@ -255,33 +255,11 @@ export default function App() {
                 <div className="cad-actions"><button className="cad-secondary" onClick={measureSelected}>Measure</button><button className="cad-secondary" onClick={runClearanceCheck}>Clearance</button><button className="advanced-toggle" onClick={runManufacturingCheck}>Manufacturing Check</button></div>
                 {selected.type !== 'housing' && <button className="cad-action" onClick={createHousing}>＋ Create Housing Envelope</button>}
                 {selected.type === 'housing' && (
-  <div className="housing-params">
-    <div className="transform-heading">Housing <span>mm</span></div>
-    <div className="transform-grid">
-      {[
-        ['wallThicknessMm','Wall'],['clearanceMm','Clearance'],['mountingHoleDiameterMm','Hole Ø'],['mountingHoleInsetMm','Hole Inset'],
-        ['usbCutoutWidthMm','USB W'],['usbCutoutHeightMm','USB H'],['usbCutoutDepthMm','USB D'],['usbOffsetXMm','USB X'],
-        ['gpioCutoutWidthMm','GPIO W'],['gpioCutoutHeightMm','GPIO H'],['gpioCutoutDepthMm','GPIO D'],['gpioOffsetXMm','GPIO X']
-      ].map(([field,label]) => <label key={field}><span>{label}</span><input type="number" min="0" step="0.1" value={selected[field] ?? 0} onChange={(e) => updateHousingParameter(field, e.target.value)} /></label>)}
-    </div>
-    <div className="unit">Profile: {selected.profileRevision || 'generic reference'} • Geometry: {selected.mechanicalGeometryStatus || 'reference'} • {selected.mountingHoles?.length || 0} mounting holes • {selected.connectors?.length || 0} connector groups</div>
-    {selected.connectors?.length > 0 && <div className="housing-params">
-      <div className="transform-heading">Connector Access</div>
-      <div className="unit">Profile positions are editable in millimetres.</div>
-      {selected.connectors.map((connector, index) => <div className="transform-grid" key={connector.id || index}>
-        <label><span>{connector.id}</span><input readOnly value={connector.face || 'front'} /></label>
-        <label><span>X</span><input type="number" step="0.1" value={connector.x ?? 0} onChange={(e) => {
-          const next = selected.connectors.map((item, i) => i === index ? { ...item, x: Number(e.target.value) } : item);
-          setComponents((prev) => prev.map((item) => item.id === selected.id ? { ...item, connectors: next } : item));
-        }} /></label>
-        <label><span>Y</span><input type="number" step="0.1" value={connector.y ?? 0} onChange={(e) => {
-          const next = selected.connectors.map((item, i) => i === index ? { ...item, y: Number(e.target.value) } : item);
-          setComponents((prev) => prev.map((item) => item.id === selected.id ? { ...item, connectors: next } : item));
-        }} /></label>
-      </div>)}
-    </div>
-  </div>
-)}
+                  <div className="housing-params">
+                    <div className="transform-heading">Housing <span>mm</span></div>
+                    <div className="unit">Profile: {selected.profileRevision || 'generic reference'} • Geometry: {selected.mechanicalGeometryStatus || 'reference'} • {selected.mountingHoles?.length || 0} mounting holes • {selected.connectors?.length || 0} connector groups</div>
+                  </div>
+                )}
               </div>
             </div>
           )}
