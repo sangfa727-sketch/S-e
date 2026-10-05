@@ -20,18 +20,8 @@ export const hardwareLibrary = Object.freeze({
     board: { width: 66.04, depth: 50.8, thickness: 1.6 },
     coordinateSystem: { units: 'mm', origin: 'board-center', xAxis: 'left-right', zAxis: 'front-back', yAxis: 'height' },
     outline: { overallWidth: 66.04, overallDepth: 50.8, topHoleOffsetX: 15.24, topHoleOffsetY: 2.54, holeDiameter: 3.2, upperRightVertical: 17.78, lowerRightVertical: 45.72 },
-    mountingHoles: [
-      { id: 'H1', diameter: 3.2, x: -17.78, z: -22.86 },
-      { id: 'H2', diameter: 3.2, x: 15.24, z: -22.86 },
-      { id: 'H3', diameter: 3.2, x: 15.24, z: 22.86 },
-      { id: 'H4', diameter: 3.2, x: -17.78, z: 22.86 }
-    ],
-    mountingHoles: [
-      { id: 'H1', diameter: 3.2, x: -18, z: -11 },
-      { id: 'H2', diameter: 3.2, x: 18, z: -11 },
-      { id: 'H3', diameter: 3.2, x: 18, z: 11 },
-      { id: 'H4', diameter: 3.2, x: -18, z: 11 }
-    ],
+    mountingHoles: [],
+    mountingHoles: [],
     source: 'Arduino UNO R3 A000066 official datasheet, Mechanical Information / Board Outline & Mounting Holes',
     sourceUrl: 'https://docs.arduino.cc/resources/datasheets/A000066-datasheet.pdf'
   },
