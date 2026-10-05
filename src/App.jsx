@@ -293,6 +293,29 @@ export default function App() {
                         </label>
                       ))}
                     </div>
+                    {selected.connectors?.length > 0 && (
+                      <div className="housing-params">
+                        <div className="transform-heading">Connector Access</div>
+                        <div className="unit">Profile positions are editable in millimetres.</div>
+                        {selected.connectors.map((connector, index) => (
+                          <div className="transform-grid" key={connector.id || index}>
+                            <label><span>{connector.id}</span><input readOnly value={connector.face || 'front'} /></label>
+                            <label><span>X</span><input type="number" step="0.1" value={connector.x ?? 0} onChange={(e) => {
+                              const value = Number(e.target.value);
+                              setComponents((prev) => prev.map((item) => item.id === selected.id
+                                ? { ...item, connectors: item.connectors.map((entry, i) => i === index ? { ...entry, x: value } : entry) }
+                                : item));
+                            }} /></label>
+                            <label><span>Y</span><input type="number" step="0.1" value={connector.y ?? 0} onChange={(e) => {
+                              const value = Number(e.target.value);
+                              setComponents((prev) => prev.map((item) => item.id === selected.id
+                                ? { ...item, connectors: item.connectors.map((entry, i) => i === index ? { ...entry, y: value } : entry) }
+                                : item));
+                            }} /></label>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                     <div className="unit">Profile: {selected.profileRevision || 'generic reference'} • Geometry: {selected.mechanicalGeometryStatus || 'reference'} • {selected.mountingHoles?.length || 0} mounting holes • {selected.connectors?.length || 0} connector groups</div>
                   </div>
                 )}
