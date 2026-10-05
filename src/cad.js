@@ -21,7 +21,7 @@ export const hardwareLibrary = Object.freeze({
     coordinateSystem: { units: 'mm', origin: 'board-center', xAxis: 'left-right', zAxis: 'front-back', yAxis: 'height' },
     outline: { overallWidth: 66.04, overallDepth: 50.8, topHoleOffsetX: 15.24, topHoleOffsetY: 2.54, holeDiameter: 3.2, upperRightVertical: 17.78, lowerRightVertical: 45.72 },
     mountingHoles: [],
-    mechanical: { units: 'mm', status: 'pending', source: 'Arduino UNO R3 A000066 official datasheet; hole coordinates require extraction from the mechanical drawing/CAD source before manufacturing use.', sourceUrl: 'https://docs.arduino.cc/resources/datasheets/A000066-datasheet.pdf' },
+    mechanical: createMechanicalGeometry({ units: 'mm', status: 'pending', outline: { overallWidth: 66.04, overallDepth: 50.8 }, source: 'Arduino UNO R3 A000066 official datasheet; hole coordinates require extraction from the mechanical drawing/CAD source before manufacturing use.', sourceUrl: 'https://docs.arduino.cc/resources/datasheets/A000066-datasheet.pdf', extraction: { method: 'manufacturer-mechanical-drawing', coordinates: 'pending' } }),
     mountingHoles: [],
     source: 'Arduino UNO R3 A000066 official datasheet, Mechanical Information / Board Outline & Mounting Holes',
     sourceUrl: 'https://docs.arduino.cc/resources/datasheets/A000066-datasheet.pdf'
