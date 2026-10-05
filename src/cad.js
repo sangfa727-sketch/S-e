@@ -42,6 +42,54 @@ export const hardwareLibrary = Object.freeze({
   }
 });
 
+export function createMechanicalGeometry({ units = 'mm', coordinateSystem, outline, mountingHoles = [], keepouts = [], source, sourceUrl, status = 'pending', extraction = null } = {}) {
+  return {
+    units,
+    coordinateSystem: coordinateSystem ?? { origin: 'board-center', xAxis: 'left-right', yAxis: 'height', zAxis: 'front-back' },
+    outline: outline ?? null,
+    mountingHoles: mountingHoles.map((hole) => ({
+      id: hole.id ?? null,
+      x: Number(hole.x),
+      z: Number(hole.z),
+      diameter: Number(hole.diameter ?? 3.2),
+      sourceRef: hole.sourceRef ?? null,
+    })),
+    keepouts: keepouts.map((item) => ({
+      id: item.id ?? null,
+      type: item.type ?? 'connector',
+      face: item.face ?? 'front',
+      x: Number(item.x ?? 0),
+      y: Number(item.y ?? 0),
+      z: Number(item.z ?? 0),
+      width: Number(item.width),
+      height: Number(item.height),
+      depth: Number(item.depth),
+      sourceRef: item.sourceRef ?? null,
+    })),
+    source: source ?? null,
+    sourceUrl: sourceUrl ?? null,
+    status,
+    extraction,
+  };
+}
+
+export function validateMechanicalGeometrySource(geometry) {
+  const issues = [];
+  if (!geometry?.source) issues.push('Missing authoritative mechanical source');
+  if (!geometry?.sourceUrl) issues.push('Missing source URL');
+  if (!['verified', 'pending', 'reference'].includes(geometry?.status)) issues.push('Invalid mechanical verification status');
+  (geometry?.mountingHoles ?? []).forEach((hole, index) => {
+    if (!Number.isFinite(hole.x) || !Number.isFinite(hole.z)) issues.push(`Hole ${index + 1} has a non-numeric coordinate`);
+    if (!Number.isFinite(hole.diameter) || hole.diameter <= 0) issues.push(`Hole ${index + 1} has an invalid diameter`);
+    if (!hole.sourceRef) issues.push(`Hole ${index + 1} is missing a source drawing/CAD reference`);
+  });
+  (geometry?.keepouts ?? []).forEach((item, index) => {
+    if (!Number.isFinite(item.width) || !Number.isFinite(item.height) || !Number.isFinite(item.depth) || item.width <= 0 || item.height <= 0 || item.depth <= 0) issues.push(`Keepout ${index + 1} has invalid dimensions`);
+    if (!item.sourceRef) issues.push(`Keepout ${index + 1} is missing a source drawing/CAD reference`);
+  });
+  return issues;
+}
+
 export const mechanicalGeometryStatus = Object.freeze({
   verified: 'Verified from an authoritative mechanical source.',
   pending: 'Source identified; exact geometry extraction is pending.',
