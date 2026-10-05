@@ -41,6 +41,36 @@ export const hardwareLibrary = Object.freeze({
   }
 });
 
+export const mechanicalGeometryStatus = Object.freeze({
+  verified: 'Verified from an authoritative mechanical source.',
+  pending: 'Source identified; exact geometry extraction is pending.',
+  reference: 'Reference geometry only; not manufacturing-certified.',
+});
+
+export function normalizeMechanicalGeometry(profile) {
+  const mechanical = profile?.mechanical ?? {};
+  return {
+    units: mechanical.units ?? 'mm',
+    coordinateSystem: mechanical.coordinateSystem ?? profile?.coordinateSystem ?? {
+      origin: 'board-center',
+      xAxis: 'left-right',
+      yAxis: 'height',
+      zAxis: 'front-back',
+    },
+    outline: mechanical.outline ?? profile?.outline ?? null,
+    mountingHoles: mechanical.mountingHoles ?? profile?.mountingHoles ?? [],
+    keepouts: mechanical.keepouts ?? profile?.keepouts ?? [],
+    source: mechanical.source ?? profile?.source ?? null,
+    sourceUrl: mechanical.sourceUrl ?? profile?.sourceUrl ?? null,
+    status: mechanical.status ?? 'pending',
+  };
+}
+
+export function getMechanicalGeometry(profileId) {
+  const id = resolveHardwareProfileId(profileId);
+  return normalizeMechanicalGeometry(hardwareLibrary[id]);
+}
+
 export const hardwareProfileAliases = Object.freeze({
   arduino: 'arduinoUnoR3',
   esp32: 'esp32DevKitCV4'
