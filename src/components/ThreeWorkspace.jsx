@@ -3,9 +3,9 @@ import * as THREE from 'three';
 import { SUBTRACTION, Brush, Evaluator } from 'three-bvh-csg';
 import { hardwareDimensions, getMechanicalGeometry } from '../cad.js';
 import { createPinInteractionController } from '../pinInteraction.js';
-import { renderWirePreview, clearWirePreview } from '../wireRenderer.js';
+import { renderWirePreview, renderCommittedWires, clearWirePreview } from '../wireRenderer.js';
 
-export default function ThreeWorkspace({ components, onSelect, onPinSelect, onTransformChange, selectedId, selectedPin, wiringRuntime = { components: [], wires: [] } }) {
+export default function ThreeWorkspace({ components, onSelect, onPinSelect, onTransformChange, selectedId, selectedPin, wiringRuntime = null, onWiringChange }) {
   const mountRef = useRef(null);
   const stateRef = useRef({ scene: null, camera: null, renderer: null, raycaster: new THREE.Raycaster(), pointer: new THREE.Vector2(), snap: true, drag: null });
   const componentsRef = useRef(components);
@@ -13,7 +13,7 @@ export default function ThreeWorkspace({ components, onSelect, onPinSelect, onTr
   const pinControllerRef = useRef(null);
   const transformRef = useRef(onTransformChange);
   componentsRef.current = components;
-  wiringRuntimeRef.current = wiringRuntime;
+  wiringRuntimeRef.current = wiringRuntime ?? { components: components.map((c) => ({ id: String(c.id), terminals: (c.pins ?? []).map((pin) => ({ id: String(c.id) + ':' + pin, componentId: String(c.id), kind: 'electrical' })) })), wires: [] };
   transformRef.current = onTransformChange;
 
   useEffect(() => {
@@ -157,7 +157,8 @@ export default function ThreeWorkspace({ components, onSelect, onPinSelect, onTr
         const target = hit?.object?.userData?.pin;
         if (target) {
           pinControllerRef.current.hover(target);
-          pinControllerRef.current.commit();
+          const result = pinControllerRef.current.commit();
+          if (result?.ok) onWiringChange?.(result.runtime);
         } else pinControllerRef.current.cancel();
         clearWirePreview(scene);
         renderer.domElement.releasePointerCapture?.(event.pointerId);
@@ -322,7 +323,17 @@ export default function ThreeWorkspace({ components, onSelect, onPinSelect, onTr
       if (selectedId === c.id) group.scale.setScalar(1.08);
       scene.add(group);
     });
-  }, [components, selectedId, selectedPin]);
+
+    const runtime = pinControllerRef.current?.getRuntime?.() ?? wiringRuntimeRef.current;
+    if (runtime?.wires?.length) {
+      const wires = runtime.wires.map((wire) => {
+        const from = scene.getObjectByName('pin-' + wire.from);
+        const to = scene.getObjectByName('pin-' + wire.to);
+        return from && to ? { ...wire, fromPoint: from.getWorldPosition(new THREE.Vector3()), toPoint: to.getWorldPosition(new THREE.Vector3()) } : null;
+      }).filter(Boolean);
+      renderCommittedWires(scene, wires);
+    }
+  }, [components, selectedId, selectedPin, wiringRuntime]);
 
   return <div className="three-workspace" ref={mountRef} aria-label="3D electronics workspace" />;
 }
