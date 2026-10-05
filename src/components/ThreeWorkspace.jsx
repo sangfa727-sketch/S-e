@@ -222,11 +222,13 @@ export default function ThreeWorkspace({ components, onSelect, onPinSelect, onTr
         const gpio = new Brush(new THREE.BoxGeometry(gpioW / unit, gpioH / unit, gpioD / unit));
         gpio.position.set(Number(c.gpioOffsetXMm ?? 0) / unit, Number(c.gpioOffsetYMm ?? 0) / unit, dep / 2);
         const holeD = Number(c.mountingHoleDiameterMm ?? 3.2);
+        const profileHoles = Array.isArray(c.mountingHoles) && c.mountingHoles.length ? c.mountingHoles : null;
         const inset = Number(c.mountingHoleInsetMm ?? 4);
         const hx = w / 2 - inset / unit, hz = dep / 2 - inset / unit;
-        const holes = [[-hx,-hz],[hx,-hz],[-hx,hz],[hx,hz]].map(([x,z]) => {
+        const holePositions = profileHoles ?? [[-hx,-hz],[hx,-hz],[-hx,hz],[hx,hz]].map(([x,z]) => ({ x: x * unit, z: z * unit }));
+        const holes = holePositions.map(({x,z}) => {
           const cutter = new Brush(new THREE.CylinderGeometry(holeD / unit / 2, holeD / unit / 2, h * 1.5, 24));
-          cutter.position.set(x, 0, z);
+          cutter.position.set(x / unit, 0, z / unit);
           return cutter;
         });
         outer.updateMatrixWorld(); cavity.updateMatrixWorld(); usb.updateMatrixWorld(); gpio.updateMatrixWorld();
