@@ -6,6 +6,10 @@ import { hardwareDimensions } from '../cad.js';
 export default function ThreeWorkspace({ components, onSelect, onPinSelect, onTransformChange, selectedId, selectedPin }) {
   const mountRef = useRef(null);
   const stateRef = useRef({ scene: null, camera: null, renderer: null, raycaster: new THREE.Raycaster(), pointer: new THREE.Vector2(), snap: true, drag: null });
+  const componentsRef = useRef(components);
+  const transformRef = useRef(onTransformChange);
+  componentsRef.current = components;
+  transformRef.current = onTransformChange;
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -72,7 +76,7 @@ export default function ThreeWorkspace({ components, onSelect, onPinSelect, onTr
       const componentId = hit.object.userData.componentId;
       if (!componentId || hit.object.userData.pin) return;
 
-      const component = components.find((c) => c.id === componentId);
+      const component = componentsRef.current.find((c) => c.id === componentId);
       if (!component) return;
 
       const { ndcX, ndcY } = getPointer(event);
@@ -107,7 +111,7 @@ export default function ThreeWorkspace({ components, onSelect, onPinSelect, onTr
       if (drag.button === 2) {
         const delta = event.clientX - drag.startX;
         const nextRy = Math.round((drag.startRotation + delta * 0.5) / 5) * 5;
-        onTransformChange(drag.id, { ry: nextRy });
+        transformRef.current(drag.id, { ry: nextRy });
         return;
       }
 
@@ -120,7 +124,7 @@ export default function ThreeWorkspace({ components, onSelect, onPinSelect, onTr
       const snapMm = 2.5;
       const xMm = Math.round(((point.x + drag.offsetX) * 20) / snapMm) * snapMm;
       const zMm = Math.round(((point.z + drag.offsetZ) * 20) / snapMm) * snapMm;
-      onTransformChange(drag.id, { x: xMm / 20, z: zMm / 20, xMm, zMm });
+      transformRef.current(drag.id, { x: xMm / 20, z: zMm / 20, xMm, zMm });
     };
 
     const handlePointerUp = (event) => {
@@ -136,6 +140,7 @@ export default function ThreeWorkspace({ components, onSelect, onPinSelect, onTr
 
     const handleContextMenu = (event) => event.preventDefault();
 
+    /* Selection is handled on pointerup to avoid duplicate click events. */
     const handleClick = (event) => {
       const rect = renderer.domElement.getBoundingClientRect();
       stateRef.current.pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
@@ -151,7 +156,7 @@ export default function ThreeWorkspace({ components, onSelect, onPinSelect, onTr
     renderer.domElement.addEventListener('pointermove', handlePointerMove);
     renderer.domElement.addEventListener('pointerup', handlePointerUp);
     renderer.domElement.addEventListener('contextmenu', handleContextMenu);
-    renderer.domElement.addEventListener('click', handleClick);
+    // Keep click listener disabled; pointerup is the single selection path.
 
     return () => {
       cancelAnimationFrame(stateRef.current.frame);
@@ -159,7 +164,7 @@ export default function ThreeWorkspace({ components, onSelect, onPinSelect, onTr
       renderer.domElement.removeEventListener('pointermove', handlePointerMove);
       renderer.domElement.removeEventListener('pointerup', handlePointerUp);
       renderer.domElement.removeEventListener('contextmenu', handleContextMenu);
-      renderer.domElement.removeEventListener('click', handleClick);
+      // no click listener to remove
       window.removeEventListener('resize', resize);
       renderer.dispose();
       mount.removeChild(renderer.domElement);
