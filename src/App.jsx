@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import ThreeWorkspace from './components/ThreeWorkspace.jsx';
 import { t } from './i18n.js';
-import { hardwareDimensions, hardwareProfiles, hardwareLibrary, componentModelStatus, validateHardwareProfile } from './cad.js';
+import { hardwareDimensions, hardwareProfiles, hardwareLibrary, hardwareProfileAliases, resolveHardwareProfileId, getMechanicalGeometry, componentModelStatus, validateHardwareProfile } from './cad.js';
 
 const catalog = ['esp32','arduino','breadboard','led','resistor','servo','ultrasonic','motor'];
 const defaults = {
@@ -27,7 +27,8 @@ export default function App() {
   const addComponent = useCallback((type) => {
     const d = defaults[type];
     const n = components.filter((c) => c.type === type).length;
-    const component = { id: type + '-' + Date.now(), type, x: ((n % 4) - 1.5) * 2, y: 0, z: (Math.floor(n / 4) - 0.5) * 1.8, xMm: ((n % 4) - 1.5) * 40, yMm: 0, zMm: (Math.floor(n / 4) - 0.5) * 36, rx: 0, ry: 0, rz: 0, dimensions: hardwareDimensions[type], ...d };
+    const hardwareProfileId = hardwareProfileAliases[type] ?? null;
+    const component = { id: type + '-' + Date.now(), type, hardwareProfileId, x: ((n % 4) - 1.5) * 2, y: 0, z: (Math.floor(n / 4) - 0.5) * 1.8, xMm: ((n % 4) - 1.5) * 40, yMm: 0, zMm: (Math.floor(n / 4) - 0.5) * 36, rx: 0, ry: 0, rz: 0, dimensions: hardwareDimensions[type], ...d };
     setComponents((prev) => [...prev, component]);
     setSelectedId(component.id);
   }, [components]);
@@ -151,8 +152,11 @@ export default function App() {
   const createHousing = () => {
     if (!selected || selected.type === 'housing') return;
     const d = selected.dimensions || hardwareDimensions[selected.type];
+    const profileId = selected.hardwareProfileId ?? resolveHardwareProfileId(selected.type);
+    const exactProfile = profileId ? hardwareLibrary[profileId] : null;
+    const geometry = profileId ? getMechanicalGeometry(profileId) : { mountingHoles: [], keepouts: [], status: 'reference' };
     const profile = hardwareProfiles[selected.type] ?? { revision: 'generic reference', mountingHoles: [], connectors: [] };
-    const housing = { id: 'housing-' + Date.now(), type: 'housing', value: selected.value + ' Housing', pins: [], dimensions: { width: d.width + 7, depth: d.depth + 7, height: d.height + 6 }, wallThicknessMm: 2.5, clearanceMm: 1.5, profileRevision: profile.revision, mountingHoles: profile.mountingHoles, connectors: profile.connectors, mountingHoleDiameterMm: 3.2, mountingHoleInsetMm: 4, usbCutoutWidthMm: 12, usbCutoutHeightMm: 6, usbCutoutDepthMm: 8, usbOffsetXMm: 0, usbOffsetYMm: 0, gpioCutoutWidthMm: 30, gpioCutoutHeightMm: 5, gpioCutoutDepthMm: 8, gpioOffsetXMm: 0, gpioOffsetYMm: 0, x: selected.x, y: selected.y || 0, z: selected.z, xMm: selected.xMm || 0, yMm: selected.yMm || 0, zMm: selected.zMm || 0, rx: 0, ry: 0, rz: 0, sourceId: selected.id };
+    const housing = { id: 'housing-' + Date.now(), type: 'housing', value: selected.value + ' Housing', pins: [], dimensions: { width: d.width + 7, depth: d.depth + 7, height: d.height + 6 }, wallThicknessMm: 2.5, clearanceMm: 1.5, profileRevision: profile.revision, hardwareProfileId: profileId, mechanicalGeometryStatus: geometry.status, mechanicalSource: geometry.source, mountingHoles: geometry.mountingHoles, connectors: geometry.keepouts, mountingHoleDiameterMm: 3.2, mountingHoleInsetMm: 4, usbCutoutWidthMm: 12, usbCutoutHeightMm: 6, usbCutoutDepthMm: 8, usbOffsetXMm: 0, usbOffsetYMm: 0, gpioCutoutWidthMm: 30, gpioCutoutHeightMm: 5, gpioCutoutDepthMm: 8, gpioOffsetXMm: 0, gpioOffsetYMm: 0, x: selected.x, y: selected.y || 0, z: selected.z, xMm: selected.xMm || 0, yMm: selected.yMm || 0, zMm: selected.zMm || 0, rx: 0, ry: 0, rz: 0, sourceId: selected.id };
     setComponents((prev) => [...prev, housing]);
     setSelectedId(housing.id);
     setMessage('Housing envelope created from hardware dimensions.');
