@@ -211,16 +211,17 @@ export default function ThreeWorkspace({ components, onSelect, onPinSelect, onTr
         const outer = new Brush(new THREE.BoxGeometry(w, h, dep));
         const cavity = new Brush(new THREE.BoxGeometry(innerW, innerH, innerD));
         cavity.position.y = wall / unit / 2;
-        const usbW = Number(c.usbCutoutWidthMm ?? 12);
-        const usbH = Number(c.usbCutoutHeightMm ?? 6);
-        const usbD = Number(c.usbCutoutDepthMm ?? 8);
-        const usb = new Brush(new THREE.BoxGeometry(usbW / unit, usbH / unit, usbD / unit));
-        usb.position.set(Number(c.usbOffsetXMm ?? 0) / unit, Number(c.usbOffsetYMm ?? 0) / unit, -dep / 2);
-        const gpioW = Number(c.gpioCutoutWidthMm ?? 30);
-        const gpioH = Number(c.gpioCutoutHeightMm ?? 5);
-        const gpioD = Number(c.gpioCutoutDepthMm ?? 8);
-        const gpio = new Brush(new THREE.BoxGeometry(gpioW / unit, gpioH / unit, gpioD / unit));
-        gpio.position.set(Number(c.gpioOffsetXMm ?? 0) / unit, Number(c.gpioOffsetYMm ?? 0) / unit, dep / 2);
+        const profileConnectors = Array.isArray(c.connectors) && c.connectors.length ? c.connectors : [
+          { id: 'usb', type: 'usb', face: 'front', width: Number(c.usbCutoutWidthMm ?? 12), height: Number(c.usbCutoutHeightMm ?? 6), depth: Number(c.usbCutoutDepthMm ?? 8), x: Number(c.usbOffsetXMm ?? 0), y: Number(c.usbOffsetYMm ?? 0) },
+          { id: 'gpio', type: 'gpio', face: 'rear', width: Number(c.gpioCutoutWidthMm ?? 30), height: Number(c.gpioCutoutHeightMm ?? 5), depth: Number(c.gpioCutoutDepthMm ?? 8), x: Number(c.gpioOffsetXMm ?? 0), y: Number(c.gpioOffsetYMm ?? 0) }
+        ];
+        const connectorCutters = profileConnectors.map((connector) => {
+          const width = Number(connector.width ?? 0), height = Number(connector.height ?? 0), depth = Number(connector.depth ?? 8);
+          const cutter = new Brush(new THREE.BoxGeometry(width / unit, height / unit, depth / unit));
+          const face = connector.face === 'rear' ? 1 : -1;
+          cutter.position.set(Number(connector.x ?? 0) / unit, Number(connector.y ?? 0) / unit, face * dep / 2);
+          return cutter;
+        });
         const holeD = Number(c.mountingHoleDiameterMm ?? 3.2);
         const profileHoles = Array.isArray(c.mountingHoles) && c.mountingHoles.length ? c.mountingHoles : null;
         const inset = Number(c.mountingHoleInsetMm ?? 4);
@@ -231,12 +232,11 @@ export default function ThreeWorkspace({ components, onSelect, onPinSelect, onTr
           cutter.position.set(x / unit, 0, z / unit);
           return cutter;
         });
-        outer.updateMatrixWorld(); cavity.updateMatrixWorld(); usb.updateMatrixWorld(); gpio.updateMatrixWorld();
+        outer.updateMatrixWorld(); cavity.updateMatrixWorld(); connectorCutters.forEach((x) => x.updateMatrixWorld());
         holes.forEach((x) => x.updateMatrixWorld());
         const evaluator = new Evaluator();
         let result = evaluator.evaluate(outer, cavity, SUBTRACTION);
-        result = evaluator.evaluate(result, usb, SUBTRACTION);
-        if (gpioW > 0 && gpioH > 0 && gpioD > 0) result = evaluator.evaluate(result, gpio, SUBTRACTION);
+        connectorCutters.forEach((connector) => { result = evaluator.evaluate(result, connector, SUBTRACTION); });
         holes.forEach((hole) => { result = evaluator.evaluate(result, hole, SUBTRACTION); });
         result.material = material;
         mesh = result;
