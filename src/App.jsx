@@ -265,7 +265,7 @@ export default function App() {
       ].map(([field,label]) => <label key={field}><span>{label}</span><input type="number" min="0" step="0.1" value={selected[field] ?? 0} onChange={(e) => updateHousingParameter(field, e.target.value)} /></label>)}
     </div>
     <div className="unit">Profile: {selected.profileRevision || 'generic reference'} • Geometry: {selected.mechanicalGeometryStatus || 'reference'} • {selected.mountingHoles?.length || 0} mounting holes • {selected.connectors?.length || 0} connector groups</div>
-    {selected.connectors?.length ? <div className="housing-params">
+    {selected.connectors?.length > 0 && <div className="housing-params">
       <div className="transform-heading">Connector Access</div>
       <div className="unit">Profile positions are editable in millimetres.</div>
       {selected.connectors.map((connector, index) => <div className="transform-grid" key={connector.id || index}>
