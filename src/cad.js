@@ -13,6 +13,22 @@ export const defaultTransform = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, sx: 1, 
 
 export const hardwareProfileIds = Object.freeze(['arduino','esp32']);
 
+export function validateHardwareProfile(profile, board = {}) {
+  const issues = [];
+  const width = Number(board.width), depth = Number(board.depth);
+  if (!profile || !Number.isFinite(width) || !Number.isFinite(depth)) return ['Missing board dimensions or profile'];
+  (profile.mountingHoles ?? []).forEach((hole, index) => {
+    const diameter = Number(hole.diameter ?? 3.2);
+    if (Math.abs(Number(hole.x)) + diameter / 2 > width / 2 || Math.abs(Number(hole.z)) + diameter / 2 > depth / 2) issues.push(`Mounting hole ${index + 1} is outside board envelope`);
+  });
+  (profile.connectors ?? []).forEach((connector) => {
+    if (!['front','rear','left','right'].includes(connector.face)) issues.push(`${connector.id || 'connector'} has invalid face`);
+    if (Number(connector.width) <= 0 || Number(connector.height) <= 0 || Number(connector.depth) <= 0) issues.push(`${connector.id || 'connector'} has invalid cutout dimensions`);
+  });
+  return issues;
+}
+
+
 export const hardwareProfiles = {
   esp32: {
     revision: 'ESP32 DevKit reference',
