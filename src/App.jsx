@@ -27,7 +27,7 @@ export default function App() {
   const addComponent = useCallback((type) => {
     const d = defaults[type];
     const n = components.filter((c) => c.type === type).length;
-    const component = { id: type + '-' + Date.now(), type, x: ((n % 4) - 1.5) * 2, z: (Math.floor(n / 4) - 0.5) * 1.8, ...d };
+    const component = { id: type + '-' + Date.now(), type, x: ((n % 4) - 1.5) * 2, z: (Math.floor(n / 4) - 0.5) * 1.8, dimensions: hardwareDimensions[type], ...d };
     setComponents((prev) => [...prev, component]);
     setSelectedId(component.id);
   }, [components]);
