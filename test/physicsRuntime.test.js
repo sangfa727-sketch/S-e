@@ -40,3 +40,35 @@ test('rejects dangling wires before physics solve', () => {
   assert.equal(result.ok, false);
   assert.equal(result.connectionIssues[0].type, 'dangling-wire');
 });
+
+
+test('simulates a forward-biased LED circuit and reports operating current', () => {
+  const runtime = {
+    components: [
+      { id: 'V1', type: 'voltageSource', profileId: 'voltageSource', terminals: [
+        { id: 'V1:+', componentId: 'V1', polarity: 'positive' },
+        { id: 'V1:-', componentId: 'V1', polarity: 'negative' },
+      ], electrical: { voltage: 5 } },
+      { id: 'R1', type: 'resistor', profileId: 'resistor', terminals: [
+        { id: 'R1:1', componentId: 'R1' },
+        { id: 'R1:2', componentId: 'R1' },
+      ], electrical: { resistance: 330 } },
+      { id: 'D1', type: 'led', profileId: 'led', terminals: [
+        { id: 'D1:A', componentId: 'D1', polarity: 'positive' },
+        { id: 'D1:K', componentId: 'D1' },
+      ], electrical: { forwardVoltage: 2, maxCurrent: 0.02 } },
+    ],
+    wires: [
+      { id: 'w1', from: 'V1:+', to: 'R1:1' },
+      { id: 'w2', from: 'R1:2', to: 'D1:A' },
+      { id: 'w3', from: 'D1:K', to: 'V1:-' },
+    ],
+  };
+
+  const result = runWiredPhysicsSimulation(runtime);
+  assert.equal(result.ok, true);
+  assert.equal(result.diodes.length, 1);
+  assert.ok(result.diodes[0].current > 0);
+  assert.ok(result.diodes[0].current < 0.02);
+  assert.equal(result.diodes[0].overCurrent, false);
+});
