@@ -93,7 +93,7 @@ export default function ThreeWorkspace({ components, onSelect, onPinSelect, sele
         : c.type === 'led' ? new THREE.CylinderGeometry(0.18, 0.22, 0.45, 20)
         : c.type === 'resistor' ? new THREE.CapsuleGeometry(0.12, 0.7, 6, 12)
         : new THREE.BoxGeometry(c.type === 'breadboard' ? 3.8 : 1.7, 0.28, c.type === 'breadboard' ? 2.2 : 1.15);
-      const material = new THREE.MeshStandardMaterial({ color: c.type === 'housing' ? 0x49677f : (palette[c.type] ?? 0x54708c), metalness: c.type === 'housing' ? 0.05 : 0.2, roughness: 0.65, transparent: c.type === 'housing', opacity: c.type === 'housing' ? 0.22 : 1, depthWrite: c.type !== 'housing });
+      const material = new THREE.MeshStandardMaterial({ color: c.type === 'housing' ? 0x49677f : (palette[c.type] ?? 0x54708c), metalness: c.type === 'housing' ? 0.05 : 0.2, roughness: 0.65, transparent: c.type === 'housing', opacity: c.type === 'housing' ? 0.22 : 1, depthWrite: c.type !== 'housing' });
       const mesh = new THREE.Mesh(geometry, material);
       const realScale = Math.max(d.width, d.depth) / 55;
       mesh.scale.setScalar(realScale);
