@@ -80,16 +80,23 @@ export function runPhysicsSimulation(runtime, limits = {}) {
       terminalId: terminal.id,
       voltage: simulation.nodeVoltages?.[terminal.node] ?? null,
     }));
+    const solved = simulation.resistors?.find((item) => item.id === component.id)
+      ?? simulation.diodes?.find((item) => item.id === component.id);
+    const current = Number.isFinite(solved?.current) ? solved.current : 0;
+    const voltage = terminalVoltages[0]?.voltage ?? 0;
+    const power = Math.abs(voltage * current);
 
     return {
       componentId: component.id,
       profileId: component.profileId,
       terminalVoltages,
+      current,
+      power,
       validation: evaluateComponent({
         profileId: component.profileId,
-        voltage: terminalVoltages[0]?.voltage ?? 0,
-        current: 0,
-        power: 0,
+        voltage,
+        current,
+        power,
         polarity: component.terminals[0]?.polarity,
       }),
     };
