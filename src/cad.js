@@ -1,6 +1,6 @@
 export const hardwareDimensions = {
-  esp32DevKitCV4: { width: 55, depth: 28, height: 13 },
-  arduinoUnoR3: { width: 68.6, depth: 53.4, height: 15 },
+  esp32: { width: 55, depth: 28, height: 13 },
+  arduino: { width: 68.6, depth: 53.4, height: 15 },
   breadboard: { width: 83, depth: 55, height: 10 },
   led: { width: 5, depth: 5, height: 8.6 },
   resistor: { width: 2.3, depth: 2.3, height: 6.3 },
