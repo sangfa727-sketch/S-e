@@ -146,11 +146,18 @@ export default function App() {
   const createHousing = () => {
     if (!selected || selected.type === 'housing') return;
     const d = selected.dimensions || hardwareDimensions[selected.type];
-    const housing = { id: 'housing-' + Date.now(), type: 'housing', value: selected.value + ' Housing', pins: [], dimensions: { width: d.width + 7, depth: d.depth + 7, height: d.height + 6 }, wallThicknessMm: 2.5, clearanceMm: 1.5, mountingHoleDiameterMm: 3.2, mountingHoleInsetMm: 4, usbCutoutWidthMm: 12, usbCutoutHeightMm: 6, usbCutoutDepthMm: 8, usbOffsetXMm: 0, x: selected.x, y: selected.y || 0, z: selected.z, xMm: selected.xMm || 0, yMm: selected.yMm || 0, zMm: selected.zMm || 0, rx: 0, ry: 0, rz: 0, sourceId: selected.id };
+    const housing = { id: 'housing-' + Date.now(), type: 'housing', value: selected.value + ' Housing', pins: [], dimensions: { width: d.width + 7, depth: d.depth + 7, height: d.height + 6 }, wallThicknessMm: 2.5, clearanceMm: 1.5, mountingHoleDiameterMm: 3.2, mountingHoleInsetMm: 4, usbCutoutWidthMm: 12, usbCutoutHeightMm: 6, usbCutoutDepthMm: 8, usbOffsetXMm: 0, usbOffsetYMm: 0, gpioCutoutWidthMm: 30, gpioCutoutHeightMm: 5, gpioCutoutDepthMm: 8, gpioOffsetXMm: 0, gpioOffsetYMm: 0, x: selected.x, y: selected.y || 0, z: selected.z, xMm: selected.xMm || 0, yMm: selected.yMm || 0, zMm: selected.zMm || 0, rx: 0, ry: 0, rz: 0, sourceId: selected.id };
     setComponents((prev) => [...prev, housing]);
     setSelectedId(housing.id);
     setMessage('Housing envelope created from hardware dimensions.');
   };
+  const updateHousingParameter = useCallback((field, rawValue) => {
+    if (!selectedId) return;
+    const value = Number(rawValue);
+    if (!Number.isFinite(value) || value < 0) return;
+    setComponents((prev) => prev.map((c) => c.id === selectedId ? { ...c, [field]: value } : c));
+  }, [selectedId]);
+
 
   return (
     <div className="app-shell">
@@ -228,7 +235,19 @@ export default function App() {
                   {['width','depth','height'].map((axis) => <label key={axis}><span>{axis === 'width' ? 'W' : axis === 'depth' ? 'D' : 'H'}</span><input type="number" min="0.1" step="0.1" value={selected.dimensions?.[axis] ?? ''} onChange={(e) => updateTransform(axis, e.target.value)} /></label>)}
                 </div>
                 <div className="cad-actions"><button className="cad-secondary" onClick={measureSelected}>Measure</button><button className="cad-secondary" onClick={runClearanceCheck}>Clearance</button><button className="advanced-toggle" onClick={runManufacturingCheck}>Manufacturing Check</button></div>
-                {selected.type !== 'housing' && <button className="cad-action" onClick={createHousing}>＋ Create Housing Envelope</button>}
+                {selected.type !== 'housing' ? <button className="cad-action" onClick={createHousing}>＋ Create Housing Envelope</button> : (
+  <div className="housing-params">
+    <div className="transform-heading">Housing <span>mm</span></div>
+    <div className="transform-grid">
+      {[
+        ['wallThicknessMm','Wall'],['clearanceMm','Clearance'],['mountingHoleDiameterMm','Hole Ø'],['mountingHoleInsetMm','Hole Inset'],
+        ['usbCutoutWidthMm','USB W'],['usbCutoutHeightMm','USB H'],['usbCutoutDepthMm','USB D'],['usbOffsetXMm','USB X'],
+        ['gpioCutoutWidthMm','GPIO W'],['gpioCutoutHeightMm','GPIO H'],['gpioCutoutDepthMm','GPIO D'],['gpioOffsetXMm','GPIO X']
+      ].map(([field,label]) => <label key={field}><span>{label}</span><input type="number" min="0" step="0.1" value={selected[field] ?? 0} onChange={(e) => updateHousingParameter(field, e.target.value)} /></label>)}
+    </div>
+    <div className="unit">Connector cutouts are parametric; exact board revision geometry should be verified before manufacturing.</div>
+  </div>
+)}
               </div>
             </div>
           )}
