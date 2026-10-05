@@ -135,7 +135,7 @@ export default function App() {
       if (inset <= hole / 2) issues.push('Mounting hole inset is too small');
     }
     setMessage(issues.length ? `Manufacturing check: ${issues.join(' • ')}` : 'Manufacturing check: PASS — dimensions and enclosure parameters are within the current baseline rules.');
-  }, [selected]);
+  }, [components, selected]);
 
   const runClearanceCheck = useCallback(() => {
     if (!selected) return;
