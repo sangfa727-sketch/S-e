@@ -85,16 +85,19 @@ export default function ThreeWorkspace({ components, onSelect, onPinSelect, sele
       const group = new THREE.Group();
       group.userData.componentId = c.id;
       group.userData.generated = true;
-      group.position.set(c.x, 0, c.z);
+      group.position.set(c.x ?? (c.xMm || 0) / 20, c.y ?? (c.yMm || 0) / 20, c.z ?? (c.zMm || 0) / 20);
+      group.rotation.set(THREE.MathUtils.degToRad(c.rx || 0), THREE.MathUtils.degToRad(c.ry || 0), THREE.MathUtils.degToRad(c.rz || 0));
       group.userData.realDimensions = d;
 
-      const geometry = c.type === 'led' ? new THREE.CylinderGeometry(0.18, 0.22, 0.45, 20)
+      const geometry = c.type === 'housing' ? new THREE.BoxGeometry(1, 0.5, 0.8)
+        : c.type === 'led' ? new THREE.CylinderGeometry(0.18, 0.22, 0.45, 20)
         : c.type === 'resistor' ? new THREE.CapsuleGeometry(0.12, 0.7, 6, 12)
         : new THREE.BoxGeometry(c.type === 'breadboard' ? 3.8 : 1.7, 0.28, c.type === 'breadboard' ? 2.2 : 1.15);
-      const material = new THREE.MeshStandardMaterial({ color: palette[c.type] ?? 0x54708c, metalness: 0.2, roughness: 0.65 });
+      const material = new THREE.MeshStandardMaterial({ color: c.type === 'housing' ? 0x49677f : (palette[c.type] ?? 0x54708c), metalness: c.type === 'housing' ? 0.05 : 0.2, roughness: 0.65, transparent: c.type === 'housing', opacity: c.type === 'housing' ? 0.22 : 1, depthWrite: c.type !== 'housing });
       const mesh = new THREE.Mesh(geometry, material);
       const realScale = Math.max(d.width, d.depth) / 55;
       mesh.scale.setScalar(realScale);
+      if (c.type === 'housing') mesh.scale.set((d.width / 55) * 1.1, (d.height / 15) * 0.6, (d.depth / 55) * 1.1);
       mesh.userData.componentId = c.id;
       group.add(mesh);
 
