@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { runWiredPhysicsSimulation } from '../src/physicsRuntime.js';
+
+test('runs a voltage-source resistor circuit through wired runtime', () => {
+  const runtime = {
+    components: [
+      { id: 'V1', type: 'voltageSource', profileId: 'voltageSource', terminals: [
+        { id: 'V1:+', componentId: 'V1', polarity: 'positive' },
+        { id: 'V1:-', componentId: 'V1', polarity: 'negative' },
+      ], electrical: { voltage: 5 } },
+      { id: 'R1', type: 'resistor', profileId: 'resistor', terminals: [
+        { id: 'R1:1', componentId: 'R1' },
+        { id: 'R1:2', componentId: 'R1' },
+      ], electrical: { resistance: 1000 } },
+    ],
+    wires: [
+      { id: 'w1', from: 'V1:+', to: 'R1:1' },
+      { id: 'w2', from: 'R1:2', to: 'V1:-' },
+    ],
+  };
+
+  const result = runWiredPhysicsSimulation(runtime);
+  assert.equal(result.ok, true);
+  assert.equal(result.circuit.resistors.length, 1);
+  assert.equal(result.circuit.voltageSources.length, 1);
+  assert.ok(Math.abs(result.resistors[0].current - 0.005) < 1e-9);
+  assert.ok(Math.abs(result.resistors[0].power - 0.025) < 1e-9);
+  assert.equal(result.wiring.components[1].terminals[0].node, result.wiring.components[0].terminals[0].node);
+});
+
+test('rejects dangling wires before physics solve', () => {
+  const result = runWiredPhysicsSimulation({
+    components: [{ id: 'R1', type: 'resistor', terminals: [
+      { id: 'R1:1', componentId: 'R1' },
+      { id: 'R1:2', componentId: 'R1' },
+    ], electrical: { resistance: 1000 } }],
+    wires: [{ id: 'bad', from: 'R1:1', to: 'missing' }],
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.connectionIssues[0].type, 'dangling-wire');
+});
