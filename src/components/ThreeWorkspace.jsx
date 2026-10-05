@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
+import { SUBTRACTION, Brush, Evaluator } from 'three-bvh-csg';
 import { hardwareDimensions } from '../cad.js';
 
 export default function ThreeWorkspace({ components, onSelect, onPinSelect, onTransformChange, selectedId, selectedPin }) {
@@ -190,15 +191,47 @@ export default function ThreeWorkspace({ components, onSelect, onPinSelect, onTr
       group.rotation.set(THREE.MathUtils.degToRad(c.rx || 0), THREE.MathUtils.degToRad(c.ry || 0), THREE.MathUtils.degToRad(c.rz || 0));
       group.userData.realDimensions = d;
 
-      const geometry = c.type === 'housing' ? new THREE.BoxGeometry(1, 0.5, 0.8)
-        : c.type === 'led' ? new THREE.CylinderGeometry(0.18, 0.22, 0.45, 20)
-        : c.type === 'resistor' ? new THREE.CapsuleGeometry(0.12, 0.7, 6, 12)
-        : new THREE.BoxGeometry(c.type === 'breadboard' ? 3.8 : 1.7, 0.28, c.type === 'breadboard' ? 2.2 : 1.15);
-      const material = new THREE.MeshStandardMaterial({ color: c.type === 'housing' ? 0x49677f : (palette[c.type] ?? 0x54708c), metalness: c.type === 'housing' ? 0.05 : 0.2, roughness: 0.65, transparent: c.type === 'housing', opacity: c.type === 'housing' ? 0.22 : 1, depthWrite: c.type !== 'housing' });
-      const mesh = new THREE.Mesh(geometry, material);
-      const realScale = Math.max(d.width, d.depth) / 55;
-      mesh.scale.setScalar(realScale);
-      if (c.type === 'housing') mesh.scale.set((d.width / 55) * 1.1, (d.height / 15) * 0.6, (d.depth / 55) * 1.1);
+      const material = new THREE.MeshStandardMaterial({ color: c.type === 'housing' ? 0x49677f : (palette[c.type] ?? 0x54708c), metalness: c.type === 'housing' ? 0.05 : 0.2, roughness: 0.65, transparent: c.type === 'housing', opacity: c.type === 'housing' ? 0.28 : 1, depthWrite: c.type !== 'housing' });
+      let mesh;
+      if (c.type === 'housing') {
+        const unit = 20;
+        const wall = Math.max(1.5, Number(c.wallThicknessMm ?? 2.5));
+        const w = d.width / unit, h = d.height / unit, dep = d.depth / unit;
+        const innerW = Math.max(1, (d.width - wall * 2) / unit);
+        const innerH = Math.max(1, (d.height - wall) / unit);
+        const innerD = Math.max(1, (d.depth - wall * 2) / unit);
+        const outer = new Brush(new THREE.BoxGeometry(w, h, dep));
+        const cavity = new Brush(new THREE.BoxGeometry(innerW, innerH, innerD));
+        cavity.position.y = wall / unit / 2;
+        const usbW = Number(c.usbCutoutWidthMm ?? 12);
+        const usbH = Number(c.usbCutoutHeightMm ?? 6);
+        const usbD = Number(c.usbCutoutDepthMm ?? 8);
+        const usb = new Brush(new THREE.BoxGeometry(usbW / unit, usbH / unit, usbD / unit));
+        usb.position.set((Number(c.usbOffsetXMm ?? 0)) / unit, 0, -dep / 2);
+        const holeD = Number(c.mountingHoleDiameterMm ?? 3.2);
+        const inset = Number(c.mountingHoleInsetMm ?? 4);
+        const hx = w / 2 - inset / unit, hz = dep / 2 - inset / unit;
+        const holes = [[-hx,-hz],[hx,-hz],[-hx,hz],[hx,hz]].map(([x,z]) => {
+          const cutter = new Brush(new THREE.CylinderGeometry(holeD / unit / 2, holeD / unit / 2, h * 1.5, 24));
+          cutter.position.set(x, 0, z);
+          return cutter;
+        });
+        outer.updateMatrixWorld(); cavity.updateMatrixWorld(); usb.updateMatrixWorld();
+        holes.forEach((x) => x.updateMatrixWorld());
+        const evaluator = new Evaluator();
+        let result = evaluator.evaluate(outer, cavity, SUBTRACTION);
+        result = evaluator.evaluate(result, usb, SUBTRACTION);
+        holes.forEach((hole) => { result = evaluator.evaluate(result, hole, SUBTRACTION); });
+        result.material = material;
+        mesh = result;
+      } else {
+        const geometry = c.type === 'led' ? new THREE.CylinderGeometry(0.18, 0.22, 0.45, 20)
+          : c.type === 'resistor' ? new THREE.CapsuleGeometry(0.12, 0.7, 6, 12)
+          : new THREE.BoxGeometry(c.type === 'breadboard' ? 3.8 : 1.7, 0.28, c.type === 'breadboard' ? 2.2 : 1.15);
+        mesh = new THREE.Mesh(geometry, material);
+        const realScale = Math.max(d.width, d.depth) / 55;
+        mesh.scale.setScalar(realScale);
+      }
       mesh.userData.componentId = c.id;
       group.add(mesh);
 
