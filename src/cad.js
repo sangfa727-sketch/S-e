@@ -13,6 +13,17 @@ export const defaultTransform = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, sx: 1, 
 
 export const hardwareProfileIds = Object.freeze(['arduino','esp32']);
 
+export const hardwareLibrary = Object.freeze({
+  arduino: { id: 'arduino', manufacturer: 'Arduino', model: 'UNO', variant: 'reference', verification: 'reference-pending', sourceType: 'manufacturer-datasheet-required' },
+  esp32: { id: 'esp32', manufacturer: 'Espressif', model: 'ESP32 DevKit', variant: 'reference', verification: 'reference-pending', sourceType: 'manufacturer-datasheet-required' },
+});
+
+export const componentModelStatus = Object.freeze({
+  reference: 'Reference geometry only — do not use as manufacturing-certified dimensions.',
+  verified: 'Mechanically verified against the declared manufacturer part/revision.',
+  behavioral: 'Electrical/physical behavior model verified against declared specifications.',
+});
+
 export function validateHardwareProfile(profile, board = {}) {
   const issues = [];
   const width = Number(board.width), depth = Number(board.depth);
