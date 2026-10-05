@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import ThreeWorkspace from './components/ThreeWorkspace.jsx';
 import { t } from './i18n.js';
-import { hardwareDimensions, hardwareProfiles, hardwareLibrary, hardwareProfileAliases, resolveHardwareProfileId, getMechanicalGeometry, componentModelStatus, validateHardwareProfile } from './cad.js';
+import { hardwareDimensions, hardwareProfiles, hardwareLibrary, hardwareProfileAliases, resolveHardwareProfileId, getMechanicalGeometry, componentModelStatus, validateHardwareProfile, validateHousingGeometry } from './cad.js';
 
 const catalog = ['esp32','arduino','breadboard','led','resistor','servo','ultrasonic','motor'];
 const defaults = {
@@ -28,7 +28,7 @@ export default function App() {
     const d = defaults[type];
     const n = components.filter((c) => c.type === type).length;
     const hardwareProfileId = hardwareProfileAliases[type] ?? null;
-    const component = { id: type + '-' + Date.now(), type, hardwareProfileId, x: ((n % 4) - 1.5) * 2, y: 0, z: (Math.floor(n / 4) - 0.5) * 1.8, xMm: ((n % 4) - 1.5) * 40, yMm: 0, zMm: (Math.floor(n / 4) - 0.5) * 36, rx: 0, ry: 0, rz: 0, dimensions: hardwareDimensions[type], ...d };
+    const component = { id: type + '-' + Date.now(), type, hardwareProfileId, x: ((n % 4) - 1.5) * 2, y: 0, z: (Math.floor(n / 4) - 0.5) * 1.8, xMm: ((n % 4) - 1.5) * 40, yMm: 0, zMm: (Math.floor(n / 4) - 0.5) * 36, rx: 0, ry: 0, rz: 0, dimensions: (hardwareLibrary[hardwareProfileId]?.board ? { width: hardwareLibrary[hardwareProfileId].board.width, depth: hardwareLibrary[hardwareProfileId].board.depth, height: hardwareLibrary[hardwareProfileId].board.thickness } : hardwareDimensions[type]), ...d };
     setComponents((prev) => [...prev, component]);
     setSelectedId(component.id);
   }, [components]);
@@ -113,8 +113,13 @@ export default function App() {
     if (selected.type === 'housing') {
       if (selected.sourceId) {
         const source = components.find((item) => item.id === selected.sourceId);
-        const profile = source && hardwareProfiles[source.type];
+        const profileId = source?.hardwareProfileId ?? resolveHardwareProfileId(source?.type);
+        const profile = profileId ? hardwareLibrary[profileId] : hardwareProfiles[source?.type];
         if (profile) issues.push(...validateHardwareProfile(profile, source.dimensions));
+        if (source && profileId) {
+          const geometry = getMechanicalGeometry(profileId);
+          if (geometry.status !== 'verified') issues.push(`Mechanical geometry status: ${geometry.status}`);
+        }
       }
       const wall = Number(selected.wallThicknessMm ?? 2.5);
       const clearance = Number(selected.clearanceMm ?? 1.5);
@@ -123,6 +128,8 @@ export default function App() {
       if (clearance < 0.5) issues.push('Clearance below 0.5 mm');
       if (hole < 2) issues.push('Mounting hole diameter below 2 mm');
       if (d.width <= 2 * wall || d.depth <= 2 * wall || d.height <= 2 * wall) issues.push('Housing envelope is too small for its wall thickness');
+      const geometryIssues = selected.sourceId ? validateHousingGeometry(selected, components.find((item) => item.id === selected.sourceId)) : [];
+      issues.push(...geometryIssues);
       const inset = Number(selected.mountingHoleInsetMm ?? 4);
       if (inset <= hole / 2) issues.push('Mounting hole inset is too small');
     }
@@ -153,7 +160,6 @@ export default function App() {
     if (!selected || selected.type === 'housing') return;
     const d = selected.dimensions || hardwareDimensions[selected.type];
     const profileId = selected.hardwareProfileId ?? resolveHardwareProfileId(selected.type);
-    const exactProfile = profileId ? hardwareLibrary[profileId] : null;
     const geometry = profileId ? getMechanicalGeometry(profileId) : { mountingHoles: [], keepouts: [], status: 'reference' };
     const profile = hardwareProfiles[selected.type] ?? { revision: 'generic reference', mountingHoles: [], connectors: [] };
     const housing = { id: 'housing-' + Date.now(), type: 'housing', value: selected.value + ' Housing', pins: [], dimensions: { width: d.width + 7, depth: d.depth + 7, height: d.height + 6 }, wallThicknessMm: 2.5, clearanceMm: 1.5, profileRevision: profile.revision, hardwareProfileId: profileId, mechanicalGeometryStatus: geometry.status, mechanicalSource: geometry.source, mountingHoles: geometry.mountingHoles, connectors: geometry.keepouts, mountingHoleDiameterMm: 3.2, mountingHoleInsetMm: 4, usbCutoutWidthMm: 12, usbCutoutHeightMm: 6, usbCutoutDepthMm: 8, usbOffsetXMm: 0, usbOffsetYMm: 0, gpioCutoutWidthMm: 30, gpioCutoutHeightMm: 5, gpioCutoutDepthMm: 8, gpioOffsetXMm: 0, gpioOffsetYMm: 0, x: selected.x, y: selected.y || 0, z: selected.z, xMm: selected.xMm || 0, yMm: selected.yMm || 0, zMm: selected.zMm || 0, rx: 0, ry: 0, rz: 0, sourceId: selected.id };
@@ -218,7 +224,7 @@ export default function App() {
           <h2>{t(lang, 'inspector')}</h2>
           {!selected ? <p className="hint">{t(lang, 'noSelection')}</p> : (
             <div className="inspector-body">
-              <div className="selected-title">{t(lang, 'componentTypes.' + selected.type)}</div>\n              {hardwareLibrary[selected.type] && <p className="hint">Model status: {hardwareLibrary[selected.type]?.verification || 'unverified reference'}</p>}
+              <div className="selected-title">{t(lang, 'componentTypes.' + selected.type)}</div>\n              {selected.hardwareProfileId && hardwareLibrary[selected.hardwareProfileId] && <p className="hint">Model status: {hardwareLibrary[selected.hardwareProfileId]?.verification || 'unverified reference'}</p>}
               <label>{t(lang, 'inspectorFields.type')}<input readOnly value={selected.value} /></label>
               <label>{t(lang, 'inspectorFields.pin')}<input readOnly value={selected.pins.join(' • ')} /></label>
               <label>{t(lang, 'inspectorFields.value')}<input readOnly value={selected.value} /></label>
