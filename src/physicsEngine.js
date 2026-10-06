@@ -41,7 +41,7 @@ export function simulateCircuit({ nodes = [], resistors = [], voltageSources = [
     resistors: result.resistors ?? [],
     diodes: result.diodes ?? [],
     sourceCurrents: result.sourceCurrents ?? {},
-    faults: validation.faults,
+    faults: annotateFaults(validation.faults),
   };
 }
 
@@ -68,3 +68,34 @@ export function evaluateComponent({ profileId, voltage, current, power, polarity
 }
 
 export { calculateOhmsLaw, validateElectricalLimits, validatePolarity };
+
+export const faultSeverity = Object.freeze({
+  safe: 'SAFE',
+  warning: 'WARNING',
+  error: 'ERROR',
+  critical: 'CRITICAL',
+});
+
+export function classifyFaultSeverity(fault = {}) {
+  switch (fault.type) {
+    case 'over-current':
+    case 'over-voltage':
+      return fault.limit != null && Math.abs(Number(fault.current ?? fault.voltage)) >= Math.abs(Number(fault.limit)) * 2
+        ? faultSeverity.critical
+        : faultSeverity.error;
+    case 'solver-failure':
+    case 'short-circuit':
+      return faultSeverity.critical;
+    case 'polarity':
+      return faultSeverity.warning;
+    default:
+      return faultSeverity.error;
+  }
+}
+
+export function annotateFaults(faults = []) {
+  return faults.map((fault) => ({
+    ...fault,
+    severity: fault.severity ?? classifyFaultSeverity(fault),
+  }));
+}
