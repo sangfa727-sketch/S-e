@@ -122,3 +122,25 @@ test('reports reverse-biased LED as a solver fault when polarity is reversed', (
   assert.equal(result.diodes.length, 1);
   assert.ok(result.diodes[0].current <= 0);
 });
+
+
+test('reports an open circuit when a component terminal is not connected', () => {
+  const runtime = {
+    components: [
+      { id: 'V1', type: 'voltageSource', profileId: 'voltageSource', terminals: [
+        { id: 'V1:+', componentId: 'V1' }, { id: 'V1:-', componentId: 'V1' },
+      ], electrical: { voltage: 5 } },
+      { id: 'R1', type: 'resistor', profileId: 'resistor', terminals: [
+        { id: 'R1:1', componentId: 'R1' }, { id: 'R1:2', componentId: 'R1' },
+      ], electrical: { resistance: 1000 } },
+    ],
+    wires: [
+      { id: 'w1', from: 'V1:+', to: 'R1:1' },
+    ],
+  };
+
+  const result = runWiredPhysicsSimulation(runtime);
+  assert.equal(result.ok, true);
+  assert.equal(result.sourceCurrents.V1 ?? 0, 0);
+  assert.equal(result.resistors[0].current, 0);
+});
