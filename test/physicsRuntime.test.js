@@ -166,3 +166,28 @@ test('detects a zero-resistance short circuit as a solver fault', () => {
   assert.equal(result.ok, false);
   assert.ok(result.faults.some((fault) => fault.type === 'solver-failure' || fault.type === 'over-current'));
 });
+
+
+test('annotates over-current faults with ERROR severity', () => {
+  const runtime = {
+    components: [
+      { id: 'V1', type: 'voltageSource', profileId: 'voltageSource', terminals: [
+        { id: 'V1:+', componentId: 'V1' }, { id: 'V1:-', componentId: 'V1' },
+      ], electrical: { voltage: 5 } },
+      { id: 'R1', type: 'resistor', profileId: 'resistor', terminals: [
+        { id: 'R1:1', componentId: 'R1' }, { id: 'R1:2', componentId: 'R1' },
+      ], electrical: { resistance: 50 } },
+      { id: 'D1', type: 'led', profileId: 'led', terminals: [
+        { id: 'D1:A', componentId: 'D1', polarity: 'positive' }, { id: 'D1:K', componentId: 'D1' },
+      ], electrical: { forwardVoltage: 2, maxCurrent: 0.02 } },
+    ],
+    wires: [
+      { id: 'w1', from: 'V1:+', to: 'R1:1' },
+      { id: 'w2', from: 'R1:2', to: 'D1:A' },
+      { id: 'w3', from: 'D1:K', to: 'V1:-' },
+    ],
+  };
+  const result = runWiredPhysicsSimulation(runtime);
+  const fault = result.faults.find((item) => item.type === 'over-current');
+  assert.equal(fault.severity, 'ERROR');
+});
