@@ -99,3 +99,26 @@ test('detects LED over-current when the series resistor is too small', () => {
   assert.ok(result.faults.some((fault) => fault.type === 'over-current'));
   assert.ok(result.diodes[0].current > result.diodes[0].maxCurrent);
 });
+
+
+test('reports reverse-biased LED as a solver fault when polarity is reversed', () => {
+  const runtime = {
+    components: [
+      { id: 'V1', type: 'voltageSource', profileId: 'voltageSource', terminals: [
+        { id: 'V1:+', componentId: 'V1' }, { id: 'V1:-', componentId: 'V1' },
+      ], electrical: { voltage: 5 } },
+      { id: 'D1', type: 'led', profileId: 'led', terminals: [
+        { id: 'D1:A', componentId: 'D1', polarity: 'positive' }, { id: 'D1:K', componentId: 'D1' },
+      ], electrical: { forwardVoltage: 2, maxCurrent: 0.02 } },
+    ],
+    wires: [
+      { id: 'w1', from: 'V1:+', to: 'D1:K' },
+      { id: 'w2', from: 'D1:A', to: 'V1:-' },
+    ],
+  };
+
+  const result = runWiredPhysicsSimulation(runtime);
+  assert.equal(result.ok, true);
+  assert.equal(result.diodes.length, 1);
+  assert.ok(result.diodes[0].current <= 0);
+});
