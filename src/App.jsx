@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import ThreeWorkspace from './components/ThreeWorkspace.jsx';
 import { t } from './i18n.js';
+import { runWiredPhysicsSimulation } from './physicsRuntime.js';
 import { hardwareDimensions, hardwareProfiles, hardwareLibrary, hardwareProfileAliases, resolveHardwareProfileId, getMechanicalGeometry, componentModelStatus, validateHardwareProfile, validateHousingGeometry, validateMechanicalGeometrySource } from './cad.js';
 
 const catalog = ['esp32','arduino','breadboard','led','resistor','servo','ultrasonic','motor'];
@@ -19,6 +20,8 @@ export default function App() {
   const [lang, setLang] = useState('en');
   const [components, setComponents] = useState([]);
   const [connections, setConnections] = useState([]);
+  const [wiringRuntime, setWiringRuntime] = useState(null);
+  const [simulationResult, setSimulationResult] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
   const [selectedPin, setSelectedPin] = useState(null);
   const [status, setStatus] = useState('ready');
@@ -70,11 +73,34 @@ export default function App() {
 
   const run = () => {
     setStatus('running');
-    setMessage(t(lang, 'simulationRunning'));
+    const runtime = wiringRuntime ?? {
+      components: components.map((c) => ({
+        id: c.id,
+        terminals: (c.pins ?? []).map((pin) => ({ id: c.id + ':' + pin, componentId: c.id, kind: 'electrical' })),
+      })),
+      wires: connections.map((connection, index) => ({
+        id: 'wire-' + (index + 1),
+        from: connection.a,
+        to: connection.b,
+      })),
+    };
+    const result = runWiredPhysicsSimulation(runtime);
+    setSimulationResult(result);
+    if (!result.ok) {
+      const faults = result.faults ?? result.connectionIssues ?? [];
+      setMessage('Simulation ERROR: ' + faults.map((fault) => fault.message || fault.type).join(' • '));
+      return;
+    }
+    const faults = result.faults ?? [];
+    setMessage(faults.length
+      ? 'Simulation: ' + faults.map((fault) => (fault.severity ? fault.severity + ' — ' : '') + (fault.message || fault.type)).join(' • ')
+      : 'Simulation PASS — circuit solved with no reported faults.');
   };
   const reset = () => {
     setStatus('ready');
     setConnections([]);
+    setWiringRuntime(null);
+    setSimulationResult(null);
     setSelectedPin(null);
     setMessage(t(lang, 'statusReady'));
   };
@@ -220,11 +246,12 @@ export default function App() {
             <h2>{t(lang, 'workspace')}</h2>
             <span className={'status ' + status}>{status === 'running' ? '● RUNNING' : '● READY'}</span>
           </div>
-          <ThreeWorkspace components={components} onSelect={select} onPinSelect={connectPin} onTransformChange={updateComponentTransform} selectedId={selectedId} selectedPin={selectedPin} />
+          <ThreeWorkspace components={components} onSelect={select} onPinSelect={connectPin} onTransformChange={updateComponentTransform} selectedId={selectedId} selectedPin={selectedPin} wiringRuntime={wiringRuntime} onWiringChange={setWiringRuntime} />
           <div className="console">
             <span className="console-dot" />
             {message || (components.length ? t(lang, 'connectHint') : t(lang, 'statusReady'))}
             {connections.length > 0 && <span className="connection-count">{connections.length} connection{connections.length > 1 ? 's' : ''}</span>}
+            {simulationResult?.ok && <span className="connection-count">Physics: {simulationResult.solver}</span>}
           </div>
         </section>
 
