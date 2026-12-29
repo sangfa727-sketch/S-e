@@ -135,7 +135,47 @@ function motorModel() {
   return g;
 }
 
-function buildComponentModel(component, material) {
+
+function buttonModel(pressed) {
+  const g = new THREE.Group();
+  g.add(box(0.62, 0.22, 0.62, 0x2a3138, 0, 0, 0));
+  g.add(cyl(0.2, 0.2, 0.14, 0xd84a4a, 0, pressed ? 0.13 : 0.2, 0));
+  return g;
+}
+function buzzerModel() {
+  const g = new THREE.Group();
+  g.add(cyl(0.3, 0.32, 0.42, 0x1c2129, 0, 0.1, 0));
+  g.add(cyl(0.09, 0.09, 0.05, 0x05080d, 0, 0.33, 0));
+  return g;
+}
+function potentiometerModel(value01 = 0.5) {
+  const g = new THREE.Group();
+  g.add(box(0.7, 0.18, 0.7, 0x2456a6, 0, 0, 0));
+  const knob = new THREE.Group();
+  knob.add(cyl(0.26, 0.28, 0.3, 0xe8ecf2, 0, 0.24, 0));
+  knob.add(box(0.06, 0.05, 0.24, 0xd84a4a, 0, 0.4, -0.1));
+  knob.rotation.y = (value01 - 0.5) * 4.2;
+  g.add(knob);
+  return g;
+}
+function dht11Model() {
+  const g = new THREE.Group();
+  g.add(box(0.55, 0.85, 0.28, 0x2b7fd4, 0, 0.25, 0));
+  for (let i = 0; i < 4; i += 1) g.add(box(0.4, 0.05, 0.03, 0x174a7d, 0, 0.05 + i * 0.16, 0.15));
+  return g;
+}
+function relayModel(on) {
+  const g = new THREE.Group();
+  g.add(box(1.5, 0.1, 0.85, 0x1d5c46, 0, -0.05, 0));
+  g.add(box(0.85, 0.55, 0.62, 0x2456a6, -0.15, 0.28, 0));
+  g.add(box(0.42, 0.4, 0.7, 0x2f9e6e, 0.52, 0.2, 0));
+  const led = cyl(0.05, 0.05, 0.06, on ? 0xff3344 : 0x5a2028, -0.55, 0.06, 0.3,
+    on ? { emissive: 0xff2233, emissiveIntensity: 2 } : {});
+  g.add(led);
+  return g;
+}
+
+function buildComponentModel(component, material, energised) {
   switch (component.type) {
     case 'esp32': return boardModel({ boardColor: 0x1c2b3a });
     case 'arduino': return boardModel({ boardColor: 0x0f7a6d });
@@ -145,6 +185,11 @@ function buildComponentModel(component, material) {
     case 'servo': return servoModel();
     case 'ultrasonic': return ultrasonicModel();
     case 'motor': return motorModel();
+    case 'button': return buttonModel(component.pressed);
+    case 'buzzer': return buzzerModel();
+    case 'potentiometer': return potentiometerModel(component.value01 ?? 0.5);
+    case 'dht11': return dht11Model();
+    case 'relay': return relayModel(energised);
     default: return null;
   }
 }
@@ -418,7 +463,7 @@ export default function ThreeWorkspace({ components, connections = [], simState 
     const palette = {
       esp32: 0x334a67, arduino: 0x23634d, breadboard: 0xe7e2d2,
       led: 0xe84a5a, resistor: 0xc39b61, servo: 0x5d6680,
-      ultrasonic: 0x315d88, motor: 0x4d5361
+      ultrasonic: 0x315d88, motor: 0x4d5361, button: 0xd84a4a, buzzer: 0x1c2129, potentiometer: 0x2456a6, dht11: 0x2b7fd4, relay: 0x2456a6
     };
 
     components.forEach((c) => {
@@ -498,7 +543,7 @@ export default function ThreeWorkspace({ components, connections = [], simState 
         result.material = material;
         mesh = result;
       } else {
-        mesh = buildComponentModel(c, material) || new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.3, 0.9), material);
+        mesh = buildComponentModel(c, material, running && simState[c.id]?.on) || new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.3, 0.9), material);
       }
       mesh.traverse((o) => { o.userData.componentId = c.id; });
       group.add(mesh);
@@ -533,6 +578,19 @@ export default function ThreeWorkspace({ components, connections = [], simState 
         shaft.traverse((o) => { o.userData.componentId = c.id; });
         group.add(shaft);
         if (energised) animated.push({ kind: 'motor', object: shaft, direction: simState[c.id].direction || 1 });
+      }
+      if (c.type === 'buzzer' && energised) {
+        [0.45, 0.65].forEach((r, i) => {
+          const ring = new THREE.Mesh(
+            new THREE.RingGeometry(r, r + 0.045, 36),
+            new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.7 - i * 0.25, side: THREE.DoubleSide, depthWrite: false })
+          );
+          ring.rotation.x = -Math.PI / 2;
+          ring.position.y = 0.42 + i * 0.16;
+          ring.userData.componentId = c.id;
+          group.add(ring);
+          animated.push({ kind: 'led', object: ring });
+        });
       }
       if (c.type === 'servo') {
         const arm = new THREE.Group();

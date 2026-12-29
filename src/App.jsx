@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import ThreeWorkspace from './components/ThreeWorkspace.jsx';
 import { t } from './i18n.js';
 import { validateCircuit, hasErrors } from './simulation.js';
+import { generateSketch } from './codegen.js';
+import { lessons } from './lessons.js';
 
 const STORAGE_KEY = 'stailla-electronic-lab-v1';
 
@@ -16,7 +18,7 @@ function loadSaved() {
 }
 import { hardwareDimensions, hardwareProfiles, hardwareLibrary, hardwareProfileAliases, resolveHardwareProfileId, getMechanicalGeometry, componentModelStatus, validateHardwareProfile, validateHousingGeometry, validateMechanicalGeometrySource } from './cad.js';
 
-const catalog = ['esp32','arduino','breadboard','led','resistor','servo','ultrasonic','motor'];
+const catalog = ['esp32','arduino','breadboard','led','resistor','button','buzzer','potentiometer','dht11','relay','servo','ultrasonic','motor'];
 const defaults = {
   esp32: { pins: ['3V3','GND','GPIO18','GPIO23','GPIO25'], value: 'ESP32 DevKit' },
   arduino: { pins: ['5V','GND','D13','D9','A0'], value: 'Arduino Uno' },
@@ -26,6 +28,11 @@ const defaults = {
   servo: { pins: ['VCC','GND','SIGNAL'], value: 'SG90' },
   ultrasonic: { pins: ['VCC','TRIG','ECHO','GND'], value: 'HC-SR04' },
   motor: { pins: ['+','-'], value: 'DC Motor' },
+  button: { pins: ['A','B'], value: 'Push Button', pressed: false },
+  buzzer: { pins: ['+','-'], value: 'Active Buzzer' },
+  potentiometer: { pins: ['VCC','GND','OUT'], value: '10kΩ Pot', value01: 0.5 },
+  dht11: { pins: ['VCC','DATA','GND'], value: 'DHT11' },
+  relay: { pins: ['VCC','GND','IN'], value: 'Relay Module' },
 };
 
 export default function App() {
@@ -39,9 +46,44 @@ export default function App() {
   const [message, setMessage] = useState('');
   const [showIssues, setShowIssues] = useState(false);
   const [confirmNew, setConfirmNew] = useState(false);
+  const [panel, setPanel] = useState(null); // 'lessons' | 'code' | null
+  const [activeLesson, setActiveLesson] = useState(null);
+  const [copied, setCopied] = useState(false);
 
   const validation = useMemo(() => validateCircuit(components, connections), [components, connections]);
   const running = status === 'running';
+  const sketch = useMemo(() => generateSketch(components, connections), [components, connections]);
+  const buzzerOn = running && components.some((c) => c.type === 'buzzer' && validation.state[c.id]?.on);
+
+  // Real buzzer tone while energised (starts from the Run tap, stops with it).
+  useEffect(() => {
+    if (!buzzerOn) return undefined;
+    let ctx;
+    try {
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.value = 2000;
+      gain.gain.value = 0.015;
+      osc.connect(gain).connect(ctx.destination);
+      osc.start();
+      return () => { osc.stop(); ctx.close(); };
+    } catch { return undefined; }
+  }, [buzzerOn]);
+
+  const loadLesson = (lesson) => {
+    const built = lesson.build();
+    setComponents(built.components);
+    setConnections(built.connections);
+    setSelectedId(null);
+    setSelectedPin(null);
+    setStatus('ready');
+    setShowIssues(false);
+    setActiveLesson(lesson.id);
+    setPanel(null);
+    setMessage(lesson.goal[lang] || lesson.goal.en);
+  };
 
   // Autosave the workspace so a paused project survives reloads.
   useEffect(() => {
@@ -269,6 +311,8 @@ export default function App() {
           <button onClick={reset}>↻ {t(lang, 'reset')}</button>
           <button className="primary" onClick={test}>✓ {t(lang, 'test')}</button>
           <button className={confirmNew ? 'danger' : ''} onClick={newProject}>{confirmNew ? t(lang, 'confirmNew') : '＋ ' + t(lang, 'newProject')}</button>
+          <button onClick={() => setPanel('lessons')}>📚 {t(lang, 'lessons')}</button>
+          <button onClick={() => { setCopied(false); setPanel('code'); }}>{'</>'} {t(lang, 'exportCode')}</button>
           <span className="saved-note">✓ {t(lang, 'saved')}</span>
           <div className="lang-switch">
             <button className={lang === 'en' ? 'active' : ''} onClick={() => setLang('en')}>EN</button>
@@ -348,6 +392,21 @@ export default function App() {
                     })}
                 <button className="delete-component" onClick={() => deleteComponent(selected.id)}>🗑 {t(lang, 'deleteComponent')}</button>
               </div>
+              {selected.type === 'button' && (
+                <button className={"press-button" + (selected.pressed ? " pressed" : "")}
+                  onClick={() => setComponents((prev) => prev.map((c) => c.id === selected.id ? { ...c, pressed: !c.pressed } : c))}>
+                  {selected.pressed ? '● ' + t(lang, 'pressed') + ' — ' + t(lang, 'release') : '○ ' + t(lang, 'press')}
+                </button>
+              )}
+              {selected.type === 'potentiometer' && (
+                <label className="knob-control">{t(lang, 'knob')}: {Math.round((selected.value01 ?? 0.5) * 100)}%
+                  <input type="range" min="0" max="100" value={Math.round((selected.value01 ?? 0.5) * 100)}
+                    onChange={(e) => setComponents((prev) => prev.map((c) => c.id === selected.id ? { ...c, value01: Number(e.target.value) / 100 } : c))} />
+                </label>
+              )}
+              {selected.type === 'dht11' && running && validation.state[selected.id]?.on && (
+                <p className="hint">{t(lang, 'reading')}: 28.5°C · 62% RH (simulated)</p>
+              )}
               {selected.hardwareProfileId && hardwareLibrary[selected.hardwareProfileId] && <p className="hint">Model status: {hardwareLibrary[selected.hardwareProfileId]?.verification || 'unverified reference'}</p>}
               <label>{t(lang, 'inspectorFields.type')}<input readOnly value={selected.value} /></label>
               <label>{t(lang, 'inspectorFields.pin')}<input readOnly value={selected.pins.join(' • ')} /></label>
@@ -446,6 +505,46 @@ export default function App() {
           )}
         </aside>
       </main>
+
+      {panel && (
+        <div className="sheet-backdrop" onClick={() => setPanel(null)}>
+          <div className="sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <div className="sheet-head">
+              <h2>{panel === 'lessons' ? '📚 ' + t(lang, 'lessons') : '</> ' + t(lang, 'exportCode')}</h2>
+              <button className="inspector-close" aria-label={t(lang, 'close')} onClick={() => setPanel(null)}>✕</button>
+            </div>
+            {panel === 'lessons' ? (
+              <div className="lesson-list">
+                <p className="hint">{t(lang, 'lessonReplaces')}</p>
+                {lessons.map((lesson) => (
+                  <article key={lesson.id} className={"lesson-card" + (activeLesson === lesson.id ? " active" : "")}>
+                    <h3>{lesson.title[lang] || lesson.title.en}</h3>
+                    <p>{lesson.goal[lang] || lesson.goal.en}</p>
+                    <ol>{(lesson.steps[lang] || lesson.steps.en).map((step, i) => <li key={i}>{step}</li>)}</ol>
+                    <button className="cad-action" onClick={() => loadLesson(lesson)}>{t(lang, 'loadLesson')}</button>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <div className="code-panel">
+                <pre>{sketch}</pre>
+                <div className="code-actions">
+                  <button className="cad-action" onClick={async () => {
+                    try { await navigator.clipboard.writeText(sketch); setCopied(true); } catch { setCopied(false); }
+                  }}>{copied ? t(lang, 'copied') : t(lang, 'copyCode')}</button>
+                  <button className="cad-secondary" onClick={() => {
+                    const blob = new Blob([sketch], { type: 'text/plain' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url; a.download = 'stailla-electronic-lab.ino'; a.click();
+                    URL.revokeObjectURL(url);
+                  }}>{t(lang, 'downloadIno')}</button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
