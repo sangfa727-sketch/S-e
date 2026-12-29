@@ -257,7 +257,7 @@ export default function App() {
 
 
   return (
-    <div className="app-shell">
+    <div className={"app-shell" + (selected ? " has-selection" : "")}>
       <header className="topbar">
         <div>
           <div className="brand">{t(lang, 'appName')}</div>
@@ -284,7 +284,10 @@ export default function App() {
           {catalog.map((type) => (
             <button key={type} className="component-card" onClick={() => addComponent(type)}>
               <span className={'component-icon ' + type}>{type === 'esp32' ? 'MCU' : type === 'ultrasonic' ? 'S' : '●'}</span>
-              <span>{t(lang, 'componentTypes.' + type)}</span>
+              <span className="component-meta">
+                <span>{t(lang, 'componentTypes.' + type)}</span>
+                <small>{defaults[type].value} · {defaults[type].pins.length} pins</small>
+              </span>
               <span className="add">＋</span>
             </button>
           ))}
@@ -295,7 +298,15 @@ export default function App() {
             <h2>{t(lang, 'workspace')}</h2>
             <span className={'status ' + status}>{status === 'running' ? '● RUNNING' : '● READY'}</span>
           </div>
+          <div className="workspace-stage">
+          {components.length === 0 && (
+            <div className="empty-hint">
+              <div className="empty-hint-icon">⚡</div>
+              <p>{t(lang, 'addHint')}</p>
+            </div>
+          )}
           <ThreeWorkspace components={components} connections={connections} simState={validation.state} running={running} onSelect={select} onPinSelect={connectPin} onTransformChange={updateComponentTransform} selectedId={selectedId} selectedPin={selectedPin} />
+          </div>
           <div className="console">
             <span className="console-dot" />
             {message || (components.length ? t(lang, 'connectHint') : t(lang, 'statusReady'))}
@@ -311,7 +322,10 @@ export default function App() {
         </section>
 
         <aside className="panel inspector">
-          <h2>{t(lang, 'inspector')}</h2>
+          <div className="inspector-head">
+            <h2>{t(lang, 'inspector')}</h2>
+            {selected && <button className="inspector-close" aria-label="Close inspector" onClick={() => setSelectedId(null)}>✕</button>}
+          </div>
           {!selected ? <p className="hint">{t(lang, 'noSelection')}</p> : (
             <div className="inspector-body">
               <div className="selected-title">{t(lang, 'componentTypes.' + selected.type) || selected.value}</div>

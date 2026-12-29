@@ -13,7 +13,9 @@ Stailla Electronic Lab is the foundation for a bilingual (English / Myanmar) 3D 
 - Delete components and individual wires; workspace autosaves to the browser and restores on reload
 - English / Myanmar UI switching
 - Run / stop / reset / test controls
-- Responsive dark engineering workspace
+- Responsive dark engineering workspace: phone layout puts the 3D workspace first with a swipeable component row and a bottom-sheet inspector (tablet: right sheet)
+- Recognisable component models (ESP32/Arduino boards with headers and USB, breadboard with rails and holes, banded resistor, HC-SR04 eyes, servo, motor can) with pin name labels
+- Orbit camera: drag empty space to rotate, scroll/pinch or ＋/－ buttons to zoom, ⌂ resets the view
 
 ## Product direction
 
