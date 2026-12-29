@@ -7,8 +7,10 @@ Stailla Electronic Lab is the foundation for a bilingual (English / Myanmar) 3D 
 - Three.js 3D workspace
 - Component catalog with ESP32, Arduino Uno, breadboard, LED, resistor, servo, ultrasonic sensor and DC motor
 - Selectable 3D components
-- Pin-to-pin connection interaction
-- Initial circuit validation feedback
+- Pin-to-pin connection interaction with coloured 3D wires (power / ground / signal)
+- Real circuit validation: short circuits, reversed or resistor-less LEDs, unconnected components, servo/ultrasonic/motor wiring, GPIO tied to power/ground (EN / Myanmar messages)
+- Real simulation: Run checks the circuit first, then energised LEDs glow, DC motors spin (direction follows polarity) and servos sweep
+- Delete components and individual wires; workspace autosaves to the browser and restores on reload
 - English / Myanmar UI switching
 - Run / stop / reset / test controls
 - Responsive dark engineering workspace
@@ -25,4 +27,5 @@ The simulation core is intentionally separated from the UI so future MCU runtime
 npm install
 npm run dev
 npm run build
+npm test
 ```
