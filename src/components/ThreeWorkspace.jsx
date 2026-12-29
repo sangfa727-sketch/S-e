@@ -22,6 +22,161 @@ function pinWorldPosition(component, pin) {
   );
 }
 
+
+// ---- Recognisable low-poly component models (Slice 2) ----
+const mat = (color, opts = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.15, ...opts });
+const box = (w, h, d, color, x = 0, y = 0, z = 0, opts) => {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, opts));
+  m.position.set(x, y, z);
+  return m;
+};
+const cyl = (r1, r2, h, color, x = 0, y = 0, z = 0, opts) => {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, 20), mat(color, opts));
+  m.position.set(x, y, z);
+  return m;
+};
+
+function boardModel({ boardColor, chipColor = 0x14181f, usb = true }) {
+  const g = new THREE.Group();
+  g.add(box(1.7, 0.09, 1.05, boardColor, 0, 0, 0, { roughness: 0.7 }));
+  g.add(box(0.55, 0.1, 0.55, chipColor, 0.1, 0.09, 0)); // main chip
+  g.add(box(0.3, 0.07, 0.22, 0xc8ccd4, -0.45, 0.07, 0.28, { metalness: 0.7 })); // crystal / regulator
+  if (usb) g.add(box(0.34, 0.16, 0.4, 0xb9c0ca, -0.78, 0.08, 0, { metalness: 0.85, roughness: 0.3 })); // USB port
+  // pin headers along both long edges
+  [-0.44, 0.44].forEach((z) => {
+    for (let i = 0; i < 9; i += 1) {
+      g.add(box(0.05, 0.16, 0.05, 0xd8b25c, -0.64 + i * 0.16, 0.1, z, { metalness: 0.8, roughness: 0.35 }));
+    }
+  });
+  return g;
+}
+
+function breadboardModel() {
+  const g = new THREE.Group();
+  g.add(box(2.6, 0.16, 1.5, 0xf0ead8, 0, 0, 0, { roughness: 0.85 }));
+  g.add(box(2.6, 0.02, 0.05, 0xd84a4a, 0, 0.09, -0.62)); // + rail
+  g.add(box(2.6, 0.02, 0.05, 0x3a6fd8, 0, 0.09, 0.62)); // - rail
+  g.add(box(2.6, 0.02, 0.1, 0xd8d0ba, 0, 0.085, 0)); // centre groove
+  const holeGeo = new THREE.CylinderGeometry(0.028, 0.028, 0.02, 8);
+  const holes = new THREE.InstancedMesh(holeGeo, mat(0x8a8272, { roughness: 0.9 }), 12 * 4);
+  const dummy = new THREE.Object3D();
+  let idx = 0;
+  [-0.42, -0.24, 0.24, 0.42].forEach((z) => {
+    for (let i = 0; i < 12; i += 1) {
+      dummy.position.set(-1.1 + i * 0.2, 0.085, z);
+      dummy.updateMatrix();
+      holes.setMatrixAt(idx, dummy.matrix);
+      idx += 1;
+    }
+  });
+  g.add(holes);
+  return g;
+}
+
+function ledModel(material) {
+  const g = new THREE.Group();
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.17, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2), material);
+  dome.position.y = 0.28;
+  const body = cyl(0.17, 0.19, 0.3, 0xe84a5a, 0, 0.13, 0, { transparent: true, opacity: 0.92 });
+  body.material = material;
+  g.add(dome, body);
+  [-0.07, 0.07].forEach((x) => g.add(cyl(0.018, 0.018, 0.34, 0xc8ccd4, x, -0.16, 0, { metalness: 0.85 })));
+  return g;
+}
+
+function resistorModel() {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.42, 6, 14), mat(0xd9b380, { roughness: 0.6 }));
+  body.rotation.z = Math.PI / 2;
+  body.position.y = 0.12;
+  g.add(body);
+  [0xb03a2e, 0xb03a2e, 0x7a4a21, 0xd8b25c].forEach((color, i) => {
+    const band = cyl(0.115, 0.115, 0.05, color, -0.18 + i * 0.12, 0.12, 0);
+    band.rotation.z = Math.PI / 2;
+    g.add(band);
+  });
+  [-0.52, 0.52].forEach((x) => {
+    const leg = cyl(0.016, 0.016, 0.42, 0xc8ccd4, x, 0.12, 0, { metalness: 0.85 });
+    leg.rotation.z = Math.PI / 2;
+    g.add(leg);
+  });
+  return g;
+}
+
+function servoModel() {
+  const g = new THREE.Group();
+  g.add(box(0.85, 0.55, 0.45, 0x2b4a8f, 0, 0, 0, { roughness: 0.5 }));
+  g.add(box(1.05, 0.08, 0.5, 0x24407c, 0, 0.18, 0)); // mounting flange
+  g.add(cyl(0.13, 0.13, 0.14, 0xe8ecf2, 0.22, 0.34, 0)); // output shaft base
+  return g;
+}
+
+function ultrasonicModel() {
+  const g = new THREE.Group();
+  g.add(box(1.5, 0.08, 0.75, 0x1d5c46, 0, 0, 0, { roughness: 0.7 }));
+  [-0.38, 0.38].forEach((x) => {
+    const eye = cyl(0.24, 0.24, 0.3, 0xb9c0ca, x, 0.18, 0, { metalness: 0.75, roughness: 0.35 });
+    const inner = cyl(0.17, 0.17, 0.32, 0x2a3138, x, 0.19, 0);
+    g.add(eye, inner);
+  });
+  g.add(box(0.22, 0.1, 0.22, 0x14181f, 0, 0.08, 0));
+  return g;
+}
+
+function motorModel() {
+  const g = new THREE.Group();
+  const can = cyl(0.34, 0.34, 0.8, 0xb9c0ca, 0, 0.1, 0, { metalness: 0.8, roughness: 0.35 });
+  can.rotation.x = Math.PI / 2;
+  const cap = cyl(0.3, 0.34, 0.14, 0x8a93a2, 0, 0.1, -0.44, { metalness: 0.7 });
+  cap.rotation.x = Math.PI / 2;
+  g.add(can, cap);
+  g.add(box(0.1, 0.16, 0.05, 0xd84a4a, -0.14, -0.12, -0.5));
+  g.add(box(0.1, 0.16, 0.05, 0x2a3138, 0.14, -0.12, -0.5));
+  return g;
+}
+
+function buildComponentModel(component, material) {
+  switch (component.type) {
+    case 'esp32': return boardModel({ boardColor: 0x1c2b3a });
+    case 'arduino': return boardModel({ boardColor: 0x0f7a6d });
+    case 'breadboard': return breadboardModel();
+    case 'led': return ledModel(material);
+    case 'resistor': return resistorModel();
+    case 'servo': return servoModel();
+    case 'ultrasonic': return ultrasonicModel();
+    case 'motor': return motorModel();
+    default: return null;
+  }
+}
+
+// Pin name labels as small sprites (textures cached per name).
+const labelCache = new Map();
+function pinLabel(text) {
+  if (!labelCache.has(text)) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 192; canvas.height = 56;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = 'rgba(5,14,24,0.82)';
+    ctx.beginPath();
+    ctx.roundRect(6, 8, 180, 40, 12);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(123,223,242,0.55)';
+    ctx.stroke();
+    ctx.fillStyle = '#dff4fb';
+    ctx.font = 'bold 26px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 96, 29);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.anisotropy = 4;
+    labelCache.set(text, texture);
+  }
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelCache.get(text), transparent: true, depthTest: false }));
+  sprite.scale.set(0.62, 0.18, 1);
+  sprite.renderOrder = 10;
+  return sprite;
+}
+
 export default function ThreeWorkspace({ components, connections = [], simState = {}, running = false, onSelect, onPinSelect, onTransformChange, selectedId, selectedPin }) {
   const mountRef = useRef(null);
   const stateRef = useRef({ scene: null, camera: null, renderer: null, raycaster: new THREE.Raycaster(), pointer: new THREE.Vector2(), snap: true, drag: null });
@@ -36,8 +191,18 @@ export default function ThreeWorkspace({ components, connections = [], simState 
     scene.background = new THREE.Color(0x07111f);
 
     const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
-    camera.position.set(0, 7.8, 9.5);
-    camera.lookAt(0, 0, 0);
+    const orbit = { theta: 0, phi: 0.72, radius: 12.5 };
+    const applyOrbit = () => {
+      camera.position.set(
+        orbit.radius * Math.sin(orbit.phi) * Math.sin(orbit.theta),
+        orbit.radius * Math.cos(orbit.phi),
+        orbit.radius * Math.sin(orbit.phi) * Math.cos(orbit.theta),
+      );
+      camera.lookAt(0, 0, 0);
+    };
+    applyOrbit();
+    stateRef.current.orbit = orbit;
+    stateRef.current.applyOrbit = applyOrbit;
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -99,10 +264,24 @@ export default function ThreeWorkspace({ components, connections = [], simState 
       return hits.find((h) => h.object.userData.componentId || h.object.userData.pin);
     };
 
+    const pointers = new Map();
+    let pinchDistance = 0;
     const handlePointerDown = (event) => {
+      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (pointers.size === 2) {
+        const [a, b] = [...pointers.values()];
+        pinchDistance = Math.hypot(a.x - b.x, a.y - b.y);
+        stateRef.current.drag = null;
+        return;
+      }
       if (event.button !== 0 && event.button !== 2) return;
       const hit = pick(event);
-      if (!hit) return;
+      if (!hit) {
+        // Dragging empty space orbits the camera.
+        stateRef.current.drag = { orbit: true, startX: event.clientX, startY: event.clientY, theta: orbit.theta, phi: orbit.phi, moved: false };
+        renderer.domElement.setPointerCapture?.(event.pointerId);
+        return;
+      }
       const componentId = hit.object.userData.componentId;
       if (!componentId || hit.object.userData.pin) return;
 
@@ -134,8 +313,26 @@ export default function ThreeWorkspace({ components, connections = [], simState 
     };
 
     const handlePointerMove = (event) => {
+      if (pointers.has(event.pointerId)) pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (pointers.size === 2) {
+        const [a, b] = [...pointers.values()];
+        const dist = Math.hypot(a.x - b.x, a.y - b.y);
+        if (pinchDistance > 0) {
+          orbit.radius = Math.min(24, Math.max(5, orbit.radius * (pinchDistance / dist)));
+          applyOrbit();
+        }
+        pinchDistance = dist;
+        return;
+      }
       const drag = stateRef.current.drag;
       if (!drag) return;
+      if (drag.orbit) {
+        if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 3) drag.moved = true;
+        orbit.theta = drag.theta - (event.clientX - drag.startX) * 0.006;
+        orbit.phi = Math.min(1.35, Math.max(0.18, drag.phi - (event.clientY - drag.startY) * 0.005));
+        applyOrbit();
+        return;
+      }
       if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 3) drag.moved = true;
 
       if (drag.button === 2) {
@@ -158,10 +355,11 @@ export default function ThreeWorkspace({ components, connections = [], simState 
     };
 
     const handlePointerUp = (event) => {
+      pointers.delete(event.pointerId);
       const drag = stateRef.current.drag;
       stateRef.current.drag = null;
       if (drag) renderer.domElement.releasePointerCapture?.(event.pointerId);
-      if (!drag || drag.moved) return;
+      if (!drag || drag.moved || drag.orbit) return;
       const hit = pick(event);
       if (!hit) return;
       if (hit.object.userData.pin) onPinSelect(hit.object.userData.pin);
@@ -186,6 +384,13 @@ export default function ThreeWorkspace({ components, connections = [], simState 
     renderer.domElement.addEventListener('pointermove', handlePointerMove);
     renderer.domElement.addEventListener('pointerup', handlePointerUp);
     renderer.domElement.addEventListener('contextmenu', handleContextMenu);
+    const handleWheel = (event) => {
+      event.preventDefault();
+      orbit.radius = Math.min(24, Math.max(5, orbit.radius * (event.deltaY > 0 ? 1.09 : 0.92)));
+      applyOrbit();
+    };
+    renderer.domElement.addEventListener('wheel', handleWheel, { passive: false });
+    renderer.domElement.style.touchAction = 'none';
     // Keep click listener disabled; pointerup is the single selection path.
 
     return () => {
@@ -194,6 +399,7 @@ export default function ThreeWorkspace({ components, connections = [], simState 
       renderer.domElement.removeEventListener('pointermove', handlePointerMove);
       renderer.domElement.removeEventListener('pointerup', handlePointerUp);
       renderer.domElement.removeEventListener('contextmenu', handleContextMenu);
+      renderer.domElement.removeEventListener('wheel', handleWheel);
       // no click listener to remove
       window.removeEventListener('resize', resize);
       renderer.dispose();
@@ -292,14 +498,9 @@ export default function ThreeWorkspace({ components, connections = [], simState 
         result.material = material;
         mesh = result;
       } else {
-        const geometry = c.type === 'led' ? new THREE.CylinderGeometry(0.18, 0.22, 0.45, 20)
-          : c.type === 'resistor' ? new THREE.CapsuleGeometry(0.12, 0.7, 6, 12)
-          : new THREE.BoxGeometry(c.type === 'breadboard' ? 3.8 : 1.7, 0.28, c.type === 'breadboard' ? 2.2 : 1.15);
-        mesh = new THREE.Mesh(geometry, material);
-        const realScale = Math.max(d.width, d.depth) / 55;
-        mesh.scale.setScalar(realScale);
+        mesh = buildComponentModel(c, material) || new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.3, 0.9), material);
       }
-      mesh.userData.componentId = c.id;
+      mesh.traverse((o) => { o.userData.componentId = c.id; });
       group.add(mesh);
 
       const energised = running && simState[c.id]?.on;
@@ -341,7 +542,7 @@ export default function ThreeWorkspace({ components, connections = [], simState 
         );
         horn.position.x = 0.32;
         arm.add(horn);
-        arm.position.y = 0.32;
+        arm.position.y = 0.46;
         arm.traverse((o) => { o.userData.componentId = c.id; });
         group.add(arm);
         if (energised) animated.push({ kind: 'servo', object: arm });
@@ -357,9 +558,21 @@ export default function ThreeWorkspace({ components, connections = [], simState 
         p.position.set(lp.x, lp.y, lp.z);
         p.userData.pin = c.id + ':' + pin;
         group.add(p);
+        const label = pinLabel(pin);
+        label.position.set(lp.x * 1.25, lp.y + 0.22, lp.z * 1.25);
+        group.add(label);
       });
 
-      if (selectedId === c.id) group.scale.setScalar(1.08);
+      if (selectedId === c.id) {
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(0.95, 1.04, 40),
+          new THREE.MeshBasicMaterial({ color: 0x7bdff2, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = -0.42;
+        ring.userData.componentId = c.id;
+        group.add(ring);
+      }
       scene.add(group);
     });
 
@@ -392,5 +605,26 @@ export default function ThreeWorkspace({ components, connections = [], simState 
     stateRef.current.animated = animated;
   }, [components, connections, simState, running, selectedId, selectedPin]);
 
-  return <div className="three-workspace" ref={mountRef} aria-label="3D electronics workspace" />;
+  const zoomBy = (factor) => {
+    const { orbit, applyOrbit } = stateRef.current;
+    if (!orbit) return;
+    orbit.radius = Math.min(24, Math.max(5, orbit.radius * factor));
+    applyOrbit();
+  };
+  const resetView = () => {
+    const { orbit, applyOrbit } = stateRef.current;
+    if (!orbit) return;
+    orbit.theta = 0; orbit.phi = 0.72; orbit.radius = 12.5;
+    applyOrbit();
+  };
+  return (
+    <div className="three-wrap">
+      <div className="three-workspace" ref={mountRef} aria-label="3D electronics workspace" />
+      <div className="view-controls">
+        <button aria-label="Zoom in" onClick={() => zoomBy(0.82)}>＋</button>
+        <button aria-label="Zoom out" onClick={() => zoomBy(1.22)}>－</button>
+        <button aria-label="Reset view" onClick={resetView}>⌂</button>
+      </div>
+    </div>
+  );
 }
