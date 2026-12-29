@@ -20,8 +20,9 @@ const MCU_TYPES = new Set(['esp32', 'arduino']);
 export function pinRole(componentType, pin) {
   if (POWER_PINS.has(pin)) return 'power';
   if (GROUND_PINS.has(pin)) return 'ground';
-  if (componentType === 'motor' && pin === '+') return 'motor-plus';
-  if (componentType === 'motor' && pin === '-') return 'motor-minus';
+  if ((componentType === 'motor' || componentType === 'buzzer') && pin === '+') return 'motor-plus';
+  if ((componentType === 'motor' || componentType === 'buzzer') && pin === '-') return 'motor-minus';
+  if (componentType === 'button') return 'passive';
   if (componentType === 'led') return pin === 'ANODE' ? 'anode' : 'cathode';
   if (componentType === 'resistor') return 'passive';
   if (componentType === 'breadboard') return 'rail';
@@ -50,6 +51,9 @@ function buildNets(components, connections) {
 
   components.forEach((c) => (c.pins || []).forEach((p) => find(pinKey(c.id, p))));
   connections.forEach((conn) => union(conn.a, conn.b));
+  // A pressed push button is a closed switch: its two pins become one net.
+  components.filter((c) => c.type === 'button' && c.pressed)
+    .forEach((c) => union(pinKey(c.id, 'A'), pinKey(c.id, 'B')));
 
   // Resistive bridges: pairs of nets joined only through a resistor.
   const resistiveLinks = [];
@@ -182,6 +186,28 @@ export function validateCircuit(components, connections) {
       if (plusPower && minusGround) state[c.id] = { on: true, direction: 1 };
       else if (minusPower && plusGround) state[c.id] = { on: true, direction: -1 };
       else issues.push({ level: 'warning', code: 'motorIncomplete', componentId: c.id });
+    }
+
+    if (c.type === 'buzzer') {
+      const plus = pinNetHas(nets, byId, c, '+', 'power') || pinNetHas(nets, byId, c, '+', 'signal');
+      const minus = pinNetHas(nets, byId, c, '-', 'ground');
+      if (plus && minus) state[c.id] = { on: true };
+      else if (wired.has(pinKey(c.id, '+')) && wired.has(pinKey(c.id, '-'))) {
+        // Fed through an open push button is a valid circuit waiting for a press.
+        const plusNet = nets.netPins.get(nets.find(pinKey(c.id, '+'))) || [];
+        const viaButton = plusNet.some((key) => byId.get(key.slice(0, key.indexOf(':')))?.type === 'button');
+        if (!viaButton) issues.push({ level: 'warning', code: 'buzzerIncomplete', componentId: c.id });
+      }
+    }
+
+    if (c.type === 'potentiometer' || c.type === 'dht11' || c.type === 'relay') {
+      const vcc = pinNetHas(nets, byId, c, 'VCC', 'power');
+      const gnd = pinNetHas(nets, byId, c, 'GND', 'ground');
+      const signalPin = c.type === 'potentiometer' ? 'OUT' : c.type === 'dht11' ? 'DATA' : 'IN';
+      const signalWired = wired.has(pinKey(c.id, signalPin));
+      if (!vcc || !gnd) issues.push({ level: 'warning', code: 'modulePower', componentId: c.id });
+      else if (!signalWired) issues.push({ level: 'warning', code: 'moduleSignal', componentId: c.id, pin: signalPin });
+      else state[c.id] = { on: true, value: c.value01 ?? 0.5 };
     }
 
     if (MCU_TYPES.has(c.type)) {

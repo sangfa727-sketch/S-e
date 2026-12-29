@@ -103,3 +103,24 @@ test('GPIO tied to ground warns', () => {
   ]);
   assert.equal(issues.some((i) => i.code === 'gpioTied' && i.pin === 'GPIO18'), true);
 });
+
+test('buzzer sounds only while the button is pressed', () => {
+  const button = comp('button-1', 'button', ['A', 'B'], { pressed: false });
+  const buzzer = comp('buzzer-1', 'buzzer', ['+', '-']);
+  const conns = [wire('esp32-1:3V3', 'button-1:A'), wire('button-1:B', 'buzzer-1:+'), wire('buzzer-1:-', 'esp32-1:GND')];
+  const open = validateCircuit([esp, button, buzzer], conns);
+  assert.equal(open.state['buzzer-1'], undefined);
+  assert.deepEqual(open.issues, []);
+  const pressed = validateCircuit([esp, { ...button, pressed: true }, buzzer], conns);
+  assert.equal(pressed.state['buzzer-1'].on, true);
+});
+
+test('relay needs power, ground and IN signal', () => {
+  const relay = comp('relay-1', 'relay', ['VCC', 'GND', 'IN']);
+  const partial = validateCircuit([esp, relay], [wire('esp32-1:3V3', 'relay-1:VCC'), wire('esp32-1:GND', 'relay-1:GND')]);
+  assert.equal(partial.issues.some((i) => i.code === 'moduleSignal'), true);
+  const full = validateCircuit([esp, relay], [
+    wire('esp32-1:3V3', 'relay-1:VCC'), wire('esp32-1:GND', 'relay-1:GND'), wire('esp32-1:GPIO18', 'relay-1:IN'),
+  ]);
+  assert.equal(full.state['relay-1'].on, true);
+});

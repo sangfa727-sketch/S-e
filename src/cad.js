@@ -7,6 +7,11 @@ export const hardwareDimensions = {
   servo: { width: 23, depth: 12.2, height: 29 },
   ultrasonic: { width: 45, depth: 20, height: 15 },
   motor: { width: 25, depth: 25, height: 30 },
+  button: { width: 12, depth: 12, height: 7 },
+  buzzer: { width: 12, depth: 12, height: 9 },
+  potentiometer: { width: 17, depth: 17, height: 20 },
+  dht11: { width: 15, depth: 6, height: 20 },
+  relay: { width: 50, depth: 26, height: 19 },
 };
 
 export const defaultTransform = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, sx: 1, sy: 1, sz: 1 };
