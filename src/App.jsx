@@ -1,6 +1,19 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import ThreeWorkspace from './components/ThreeWorkspace.jsx';
 import { t } from './i18n.js';
+import { validateCircuit, hasErrors } from './simulation.js';
+
+const STORAGE_KEY = 'stailla-electronic-lab-v1';
+
+function loadSaved() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    if (!Array.isArray(data.components) || !Array.isArray(data.connections)) return null;
+    return data;
+  } catch { return null; }
+}
 import { hardwareDimensions, hardwareProfiles, hardwareLibrary, hardwareProfileAliases, resolveHardwareProfileId, getMechanicalGeometry, componentModelStatus, validateHardwareProfile, validateHousingGeometry, validateMechanicalGeometrySource } from './cad.js';
 
 const catalog = ['esp32','arduino','breadboard','led','resistor','servo','ultrasonic','motor'];
@@ -16,17 +29,30 @@ const defaults = {
 };
 
 export default function App() {
-  const [lang, setLang] = useState('en');
-  const [components, setComponents] = useState([]);
-  const [connections, setConnections] = useState([]);
+  const [saved] = useState(loadSaved);
+  const [lang, setLang] = useState(saved?.lang === 'my' ? 'my' : 'en');
+  const [components, setComponents] = useState(saved?.components ?? []);
+  const [connections, setConnections] = useState(saved?.connections ?? []);
   const [selectedId, setSelectedId] = useState(null);
   const [selectedPin, setSelectedPin] = useState(null);
   const [status, setStatus] = useState('ready');
   const [message, setMessage] = useState('');
+  const [showIssues, setShowIssues] = useState(false);
+  const [confirmNew, setConfirmNew] = useState(false);
+
+  const validation = useMemo(() => validateCircuit(components, connections), [components, connections]);
+  const running = status === 'running';
+
+  // Autosave the workspace so a paused project survives reloads.
+  useEffect(() => {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ components, connections, lang })); } catch { /* storage full/blocked */ }
+  }, [components, connections, lang]);
 
   const addComponent = useCallback((type) => {
     const d = defaults[type];
-    const n = components.filter((c) => c.type === type).length;
+    let n = 0;
+    const slotTaken = (slot) => components.some((c) => Math.abs((c.x ?? 0) - ((slot % 4) - 1.5) * 2) < 0.9 && Math.abs((c.z ?? 0) - (Math.floor(slot / 4) - 0.5) * 1.8) < 0.9);
+    while (slotTaken(n)) n += 1;
     const hardwareProfileId = hardwareProfileAliases[type] ?? null;
     const component = { id: type + '-' + Date.now(), type, hardwareProfileId, x: ((n % 4) - 1.5) * 2, y: 0, z: (Math.floor(n / 4) - 0.5) * 1.8, xMm: ((n % 4) - 1.5) * 40, yMm: 0, zMm: (Math.floor(n / 4) - 0.5) * 36, rx: 0, ry: 0, rz: 0, dimensions: (hardwareLibrary[hardwareProfileId]?.board ? { width: hardwareLibrary[hardwareProfileId].board.width, depth: hardwareLibrary[hardwareProfileId].board.depth, height: hardwareLibrary[hardwareProfileId].board.thickness } : hardwareDimensions[type]), ...d };
     setComponents((prev) => [...prev, component]);
@@ -68,16 +94,63 @@ export default function App() {
     setMessage(t(lang, 'valid'));
   }, [connections, lang, selectedPin]);
 
+  const issueText = useCallback((issue) => {
+    const comp = components.find((c) => c.id === issue.componentId);
+    const name = comp ? `${t(lang, 'componentTypes.' + comp.type) || comp.value}` : '';
+    return t(lang, 'checks.' + issue.code).replace('{name}', name).replace('{pin}', issue.pin || '');
+  }, [components, lang]);
+
   const run = () => {
+    setShowIssues(true);
+    if (hasErrors(validation.issues)) {
+      setStatus('ready');
+      setMessage(t(lang, 'fixErrorsFirst'));
+      return;
+    }
     setStatus('running');
-    setMessage(t(lang, 'simulationRunning'));
+    setMessage(validation.issues.length ? t(lang, 'runningWithWarnings') : t(lang, 'simulationRunning'));
+  };
+  const test = () => {
+    setShowIssues(true);
+    setMessage(validation.issues.length ? t(lang, 'testProblems') : t(lang, 'testPassed'));
   };
   const reset = () => {
     setStatus('ready');
     setConnections([]);
     setSelectedPin(null);
+    setShowIssues(false);
     setMessage(t(lang, 'statusReady'));
   };
+  const deleteComponent = useCallback((id) => {
+    setComponents((prev) => prev.filter((c) => c.id !== id));
+    setConnections((prev) => prev.filter((c) => !c.a.startsWith(id + ':') && !c.b.startsWith(id + ':')));
+    setSelectedId((prev) => (prev === id ? null : prev));
+    setSelectedPin(null);
+  }, []);
+  const deleteConnection = useCallback((conn) => {
+    setConnections((prev) => prev.filter((c) => c !== conn));
+  }, []);
+  const newProject = () => {
+    if (!confirmNew) { setConfirmNew(true); return; }
+    setConfirmNew(false);
+    setComponents([]);
+    setConnections([]);
+    setSelectedId(null);
+    setSelectedPin(null);
+    setStatus('ready');
+    setShowIssues(false);
+    setMessage(t(lang, 'cleared'));
+  };
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName || '')) {
+        deleteComponent(selectedId);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selectedId, deleteComponent]);
 
   const selected = useMemo(() => components.find((c) => c.id === selectedId), [components, selectedId]);
 
@@ -194,7 +267,9 @@ export default function App() {
           <button onClick={run}>▶ {t(lang, 'run')}</button>
           <button onClick={() => setStatus('ready')}>■ {t(lang, 'stop')}</button>
           <button onClick={reset}>↻ {t(lang, 'reset')}</button>
-          <button className="primary" onClick={() => setMessage(t(lang, 'validation.ready'))}>✓ {t(lang, 'test')}</button>
+          <button className="primary" onClick={test}>✓ {t(lang, 'test')}</button>
+          <button className={confirmNew ? 'danger' : ''} onClick={newProject}>{confirmNew ? t(lang, 'confirmNew') : '＋ ' + t(lang, 'newProject')}</button>
+          <span className="saved-note">✓ {t(lang, 'saved')}</span>
           <div className="lang-switch">
             <button className={lang === 'en' ? 'active' : ''} onClick={() => setLang('en')}>EN</button>
             <button className={lang === 'my' ? 'active' : ''} onClick={() => setLang('my')}>မြန်မာ</button>
@@ -220,19 +295,45 @@ export default function App() {
             <h2>{t(lang, 'workspace')}</h2>
             <span className={'status ' + status}>{status === 'running' ? '● RUNNING' : '● READY'}</span>
           </div>
-          <ThreeWorkspace components={components} onSelect={select} onPinSelect={connectPin} onTransformChange={updateComponentTransform} selectedId={selectedId} selectedPin={selectedPin} />
+          <ThreeWorkspace components={components} connections={connections} simState={validation.state} running={running} onSelect={select} onPinSelect={connectPin} onTransformChange={updateComponentTransform} selectedId={selectedId} selectedPin={selectedPin} />
           <div className="console">
             <span className="console-dot" />
             {message || (components.length ? t(lang, 'connectHint') : t(lang, 'statusReady'))}
             {connections.length > 0 && <span className="connection-count">{connections.length} connection{connections.length > 1 ? 's' : ''}</span>}
           </div>
+          {showIssues && validation.issues.length > 0 && (
+            <ul className="issue-list">
+              {validation.issues.map((issue, i) => (
+                <li key={i} className={'issue ' + issue.level}>{issue.level === 'error' ? '✕' : '⚠'} {issueText(issue)}</li>
+              ))}
+            </ul>
+          )}
         </section>
 
         <aside className="panel inspector">
           <h2>{t(lang, 'inspector')}</h2>
           {!selected ? <p className="hint">{t(lang, 'noSelection')}</p> : (
             <div className="inspector-body">
-              <div className="selected-title">{t(lang, 'componentTypes.' + selected.type)}</div>
+              <div className="selected-title">{t(lang, 'componentTypes.' + selected.type) || selected.value}</div>
+              <div className="conn-section">
+                <div className="transform-heading">{t(lang, 'connections')}</div>
+                {connections.filter((c) => c.a.startsWith(selected.id + ':') || c.b.startsWith(selected.id + ':')).length === 0
+                  ? <p className="hint">{t(lang, 'noConnectionsYet')}</p>
+                  : connections.filter((c) => c.a.startsWith(selected.id + ':') || c.b.startsWith(selected.id + ':')).map((conn, i) => {
+                      const label = (key) => {
+                        const [id, pin] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
+                        const comp = components.find((c) => c.id === id);
+                        return `${comp ? (t(lang, 'componentTypes.' + comp.type) || comp.value) : id} · ${pin}`;
+                      };
+                      return (
+                        <div className="conn-row" key={i}>
+                          <span>{label(conn.a)} ↔ {label(conn.b)}</span>
+                          <button aria-label="Delete wire" onClick={() => deleteConnection(conn)}>✕</button>
+                        </div>
+                      );
+                    })}
+                <button className="delete-component" onClick={() => deleteComponent(selected.id)}>🗑 {t(lang, 'deleteComponent')}</button>
+              </div>
               {selected.hardwareProfileId && hardwareLibrary[selected.hardwareProfileId] && <p className="hint">Model status: {hardwareLibrary[selected.hardwareProfileId]?.verification || 'unverified reference'}</p>}
               <label>{t(lang, 'inspectorFields.type')}<input readOnly value={selected.value} /></label>
               <label>{t(lang, 'inspectorFields.pin')}<input readOnly value={selected.pins.join(' • ')} /></label>

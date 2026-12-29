@@ -2,8 +2,27 @@ import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { SUBTRACTION, Brush, Evaluator } from 'three-bvh-csg';
 import { hardwareDimensions, getMechanicalGeometry } from '../cad.js';
+import { wireKind } from '../simulation.js';
 
-export default function ThreeWorkspace({ components, onSelect, onPinSelect, onTransformChange, selectedId, selectedPin }) {
+// Pin positions around a component body — shared by pin spheres and wires.
+export function pinLocalPosition(index, count) {
+  const angle = (index / Math.max(count, 1)) * Math.PI * 2;
+  return { x: Math.cos(angle) * 0.7, y: 0.25, z: Math.sin(angle) * 0.45 };
+}
+
+function pinWorldPosition(component, pin) {
+  const index = (component.pins || []).indexOf(pin);
+  const local = pinLocalPosition(Math.max(index, 0), (component.pins || []).length);
+  const ry = THREE.MathUtils.degToRad(component.ry || 0);
+  const cos = Math.cos(ry), sin = Math.sin(ry);
+  return new THREE.Vector3(
+    (component.x ?? 0) + local.x * cos + local.z * sin,
+    (component.y ?? 0) + local.y,
+    (component.z ?? 0) - local.x * sin + local.z * cos,
+  );
+}
+
+export default function ThreeWorkspace({ components, connections = [], simState = {}, running = false, onSelect, onPinSelect, onTransformChange, selectedId, selectedPin }) {
   const mountRef = useRef(null);
   const stateRef = useRef({ scene: null, camera: null, renderer: null, raycaster: new THREE.Raycaster(), pointer: new THREE.Vector2(), snap: true, drag: null });
   const componentsRef = useRef(components);
@@ -45,9 +64,20 @@ export default function ThreeWorkspace({ components, onSelect, onPinSelect, onTr
     resize();
     window.addEventListener('resize', resize);
 
-    stateRef.current = { scene, camera, renderer, raycaster: stateRef.current.raycaster, pointer: stateRef.current.pointer };
+    stateRef.current = { scene, camera, renderer, raycaster: stateRef.current.raycaster, pointer: stateRef.current.pointer, animated: stateRef.current.animated || [] };
 
+    const clock = new THREE.Clock();
     const animate = () => {
+      const elapsed = clock.getElapsedTime();
+      (stateRef.current.animated || []).forEach((item) => {
+        if (item.kind === 'motor') item.object.rotation.z -= 0.25 * item.direction;
+        if (item.kind === 'servo') item.object.rotation.y = Math.sin(elapsed * 2.2) * 1.1;
+        if (item.kind === 'led') {
+          const pulse = 0.85 + Math.sin(elapsed * 6) * 0.15;
+          item.object.material.opacity = 0.32 * pulse;
+          item.object.scale.setScalar(pulse);
+        }
+      });
       renderer.render(scene, camera);
       stateRef.current.frame = requestAnimationFrame(animate);
     };
@@ -178,6 +208,7 @@ export default function ThreeWorkspace({ components, onSelect, onPinSelect, onTr
       .filter((o) => o.userData.componentId || o.userData.pin || o.userData.generated)
       .forEach((o) => scene.remove(o));
 
+    const animated = [];
     const palette = {
       esp32: 0x334a67, arduino: 0x23634d, breadboard: 0xe7e2d2,
       led: 0xe84a5a, resistor: 0xc39b61, servo: 0x5d6680,
@@ -271,14 +302,59 @@ export default function ThreeWorkspace({ components, onSelect, onPinSelect, onTr
       mesh.userData.componentId = c.id;
       group.add(mesh);
 
+      const energised = running && simState[c.id]?.on;
+      if (c.type === 'led' && energised) {
+        material.emissive = new THREE.Color(0xff2233);
+        material.emissiveIntensity = 2.4;
+        const halo = new THREE.Mesh(
+          new THREE.SphereGeometry(0.42, 18, 18),
+          new THREE.MeshBasicMaterial({ color: 0xff5566, transparent: true, opacity: 0.3, depthWrite: false })
+        );
+        halo.position.y = 0.3;
+        halo.userData.componentId = c.id;
+        group.add(halo);
+        animated.push({ kind: 'led', object: halo });
+      }
+      if (c.type === 'motor') {
+        const shaft = new THREE.Group();
+        const rod = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.05, 0.05, 0.55, 12),
+          new THREE.MeshStandardMaterial({ color: 0xd7dee8, metalness: 0.8, roughness: 0.3 })
+        );
+        rod.rotation.x = Math.PI / 2;
+        const marker = new THREE.Mesh(
+          new THREE.BoxGeometry(0.09, 0.34, 0.09),
+          new THREE.MeshStandardMaterial({ color: 0xffd166 })
+        );
+        marker.position.set(0, 0.17, 0.24);
+        shaft.add(rod, marker);
+        shaft.position.set(0, 0.1, 0.55);
+        shaft.traverse((o) => { o.userData.componentId = c.id; });
+        group.add(shaft);
+        if (energised) animated.push({ kind: 'motor', object: shaft, direction: simState[c.id].direction || 1 });
+      }
+      if (c.type === 'servo') {
+        const arm = new THREE.Group();
+        const horn = new THREE.Mesh(
+          new THREE.BoxGeometry(0.85, 0.06, 0.16),
+          new THREE.MeshStandardMaterial({ color: 0xf2f5f9, roughness: 0.5 })
+        );
+        horn.position.x = 0.32;
+        arm.add(horn);
+        arm.position.y = 0.32;
+        arm.traverse((o) => { o.userData.componentId = c.id; });
+        group.add(arm);
+        if (energised) animated.push({ kind: 'servo', object: arm });
+      }
+
       const pinNames = c.pins ?? [];
       pinNames.forEach((pin, i) => {
-        const angle = (i / Math.max(pinNames.length, 1)) * Math.PI * 2;
         const p = new THREE.Mesh(
           new THREE.SphereGeometry(0.07, 10, 10),
           new THREE.MeshStandardMaterial({ color: selectedPin === c.id + ':' + pin ? 0xffd166 : 0x7bdff2, emissive: selectedPin === c.id + ':' + pin ? 0x8a5a00 : 0x003b4d })
         );
-        p.position.set(Math.cos(angle) * 0.7, 0.25, Math.sin(angle) * 0.45);
+        const lp = pinLocalPosition(i, pinNames.length);
+        p.position.set(lp.x, lp.y, lp.z);
         p.userData.pin = c.id + ':' + pin;
         group.add(p);
       });
@@ -286,7 +362,35 @@ export default function ThreeWorkspace({ components, onSelect, onPinSelect, onTr
       if (selectedId === c.id) group.scale.setScalar(1.08);
       scene.add(group);
     });
-  }, [components, selectedId, selectedPin]);
+
+    // Wires between connected pins, coloured by electrical role.
+    const wireColors = { power: 0xe5484d, ground: 0x3a4356, signal: 0xf5c542 };
+    const byId = new Map(components.map((c) => [c.id, c]));
+    connections.forEach((conn) => {
+      const [aId, aPin] = [conn.a.slice(0, conn.a.indexOf(':')), conn.a.slice(conn.a.indexOf(':') + 1)];
+      const [bId, bPin] = [conn.b.slice(0, conn.b.indexOf(':')), conn.b.slice(conn.b.indexOf(':') + 1)];
+      const aComp = byId.get(aId), bComp = byId.get(bId);
+      if (!aComp || !bComp) return;
+      const start = pinWorldPosition(aComp, aPin);
+      const end = pinWorldPosition(bComp, bPin);
+      const mid = start.clone().add(end).multiplyScalar(0.5);
+      mid.y += 0.55 + start.distanceTo(end) * 0.12;
+      const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
+      const wire = new THREE.Mesh(
+        new THREE.TubeGeometry(curve, 24, 0.028, 8),
+        new THREE.MeshStandardMaterial({
+          color: wireColors[wireKind(components, conn)] ?? 0x7bdff2,
+          emissive: running ? (wireColors[wireKind(components, conn)] ?? 0x7bdff2) : 0x000000,
+          emissiveIntensity: running ? 0.55 : 0,
+          roughness: 0.45,
+        })
+      );
+      wire.userData.generated = true;
+      scene.add(wire);
+    });
+
+    stateRef.current.animated = animated;
+  }, [components, connections, simState, running, selectedId, selectedPin]);
 
   return <div className="three-workspace" ref={mountRef} aria-label="3D electronics workspace" />;
 }
