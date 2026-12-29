@@ -26,6 +26,10 @@ Design → connect → validate → simulate → debug → export to real hardwa
 
 The simulation core is intentionally separated from the UI so future MCU runtimes, circuit rules, sensors, robotics and drone/automation models can be added without redesigning the workspace.
 
+## Live
+
+https://sangfa727-sketch.github.io/S-e/ (GitHub Pages, served from `docs/` on main — run `npm run build` and commit `docs/` to update)
+
 ## Development
 
 ```bash
